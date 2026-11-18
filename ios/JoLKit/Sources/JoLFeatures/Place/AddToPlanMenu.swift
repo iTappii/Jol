@@ -8,8 +8,8 @@ struct AddToPlanMenu: View {
     let place: PlaceSummary
     let trip: Trip
 
-    @State private var state: State = .idle
-    private enum State: Equatable { case idle, busy, added, failed(String) }
+    @State private var state: AddState = .idle
+    private enum AddState: Equatable { case idle, busy, added, failed(String) }
 
     var body: some View {
         VStack(spacing: JoLSpacing.xs) {
