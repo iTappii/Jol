@@ -1,0 +1,5 @@
+// Staging API used by TestFlight builds. Replace with the real host once deployed.
+JOL_API_BASE_URL = https:/$()/api.staging.jol.kz
+// Set in CI (Xcode Cloud / fastlane) via environment, e.g. JOL_SENTRY_DSN=https://...
+JOL_SENTRY_DSN =
+#include? "Secrets.xcconfig"

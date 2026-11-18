@@ -1,0 +1,48 @@
+[project]
+name = "jol-server"
+version = "0.1.0"
+description = "JoL backend: API for the iOS app, admin, background jobs"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0.36",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "geoalchemy2>=0.16",
+    "sqladmin>=0.20",
+    "pydantic-settings>=2.6",
+    "apscheduler>=3.10,<4",
+    "sentry-sdk[fastapi]>=2.19",
+    "itsdangerous>=2.2",
+    "python-multipart>=0.0.18",
+    "tzdata>=2024.1",
+    "httpx>=0.28",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "db: needs a PostgreSQL + PostGIS database (DATABASE_URL)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

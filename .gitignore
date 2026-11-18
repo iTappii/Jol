@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Env
+.env
+*.env.local
+
+# Data
+data/tiles/*.pmtiles
+data/osm/*.json
+
+# Xcode
+ios/JoL.xcodeproj/
+ios/build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+ios/JoLKit/.build/
+ios/fastlane/report.xml
+ios/fastlane/Preview.html
+ios/fastlane/screenshots/
+ios/fastlane/test_output/
+*.ipa
+*.dSYM.zip
+
+# OS
+.DS_Store
+ios/JoL/Info.plist

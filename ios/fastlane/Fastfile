@@ -1,0 +1,40 @@
+default_platform(:ios)
+
+platform :ios do
+  before_all do
+    sh("cd .. && xcodegen generate")
+  end
+
+  desc "Unit tests for JoLKit on the simulator"
+  lane :test do
+    sh(<<~CMD)
+      cd ../JoLKit && xcodebuild test \
+        -scheme JoLKit-Package \
+        -destination 'platform=iOS Simulator,name=iPhone 16' \
+        -skipPackagePluginValidation -skipMacroValidation
+    CMD
+  end
+
+  desc "Build and upload to internal TestFlight"
+  lane :beta do
+    setup_ci if ENV["CI"]
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8_BASE64"),
+      is_key_content_base64: true
+    )
+    match(type: "appstore", readonly: true, api_key: api_key) if ENV["MATCH_GIT_URL"]
+    increment_build_number(
+      xcodeproj: "JoL.xcodeproj",
+      build_number: latest_testflight_build_number(api_key: api_key) + 1
+    )
+    build_app(
+      project: "JoL.xcodeproj",
+      scheme: "JoL",
+      export_method: "app-store",
+      xcargs: "-skipPackagePluginValidation -skipMacroValidation JOL_SENTRY_DSN=#{ENV['JOL_SENTRY_DSN']}"
+    )
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+end

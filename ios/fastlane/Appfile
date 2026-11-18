@@ -1,0 +1,3 @@
+app_identifier("kz.jol.app")
+# apple_id / team_id come from environment variables in CI:
+#   FASTLANE_TEAM_ID, APP_STORE_CONNECT_API_KEY_* (see Fastfile)

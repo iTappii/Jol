@@ -1,0 +1,57 @@
+# Local / staging stack: API + PostGIS + S3 (MinIO).
+#   cp .env.example .env && docker compose up --build
+# API: http://localhost:8000/docs   Admin: http://localhost:8000/admin   MinIO: http://localhost:9001
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: jol
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jol}
+      POSTGRES_DB: jol
+    ports: ["5432:5432"]
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jol -d jol"]
+      interval: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-jol}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-jol-secret}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio-data:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 20
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 $${S3_ACCESS_KEY:-jol} $${S3_SECRET_KEY:-jol-secret} &&
+             mc mb --ignore-existing local/jol &&
+             mc anonymous set download local/jol/public"
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-jol}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-jol-secret}
+
+  api:
+    build: ./server
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://jol:${POSTGRES_PASSWORD:-jol}@db:5432/jol
+      S3_ENDPOINT_URL: http://minio:9000
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
+
+volumes:
+  db-data:
+  minio-data:

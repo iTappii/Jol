@@ -1,0 +1,61 @@
+name: ios
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", "openapi/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "openapi/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Upload to internal TestFlight"
+        type: boolean
+        default: false
+
+jobs:
+  build-test:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
+      - run: ./scripts/sync-openapi.sh --check
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Unit tests (JoLKit)
+        working-directory: ios/JoLKit
+        run: |
+          xcodebuild test -scheme JoLKit-Package \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -skipPackagePluginValidation -skipMacroValidation -quiet
+      - name: Build app
+        run: |
+          xcodebuild build -project JoL.xcodeproj -scheme JoL \
+            -destination 'generic/platform=iOS Simulator' \
+            -skipPackagePluginValidation -skipMacroValidation -quiet \
+            CODE_SIGNING_ALLOWED=NO
+
+  testflight:
+    needs: build-test
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      FASTLANE_TEAM_ID: ${{ secrets.FASTLANE_TEAM_ID }}
+      JOL_SENTRY_DSN: ${{ secrets.JOL_SENTRY_DSN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
+      - run: brew install xcodegen
+      - run: gem install fastlane --no-document
+      - run: fastlane beta

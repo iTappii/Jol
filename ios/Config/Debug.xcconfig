@@ -1,0 +1,4 @@
+// Local server from docker compose. On a physical iPhone use your Mac's LAN IP.
+// `/$()/` keeps xcconfig from treating `//` as a comment.
+JOL_API_BASE_URL = http:/$()/localhost:8000
+JOL_SENTRY_DSN =
