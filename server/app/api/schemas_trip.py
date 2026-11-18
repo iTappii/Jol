@@ -192,7 +192,7 @@ class TripDetail(BaseModel):
     warnings: list[TripWarning]
     claim_token: str | None = Field(
         None, description="Only in the generate response of an anonymous trip: keep it in the "
-        "Keychain, send it as X-Trip-Token to read the trip and to claim it after sign-in")
+        "Keychain, send it as `Authorization: Trip <token>` to read the trip and to claim it after sign-in")
 
 
 class TripListItem(BaseModel):

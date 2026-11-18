@@ -85,3 +85,24 @@ private func place(
         #expect(config.styleURL(for: .ru).absoluteString == "https://api.jol.kz/v1/map/style.json?lang=ru")
     }
 }
+
+@Suite struct TripDomainTests {
+    @Test func formatsMinutesAsClock() {
+        #expect(TimeFormat.clock(570) == "09:30")
+        #expect(TimeFormat.clock(0) == "00:00")
+        #expect(TimeFormat.clock(1290) == "21:30")
+    }
+
+    @Test func draftDayLimits() {
+        var draft = TripDraft()
+        draft.days = TripDraft.maxDays
+        #expect(draft.isStepAnswered(0))
+        draft.days = TripDraft.maxDays + 1
+        #expect(!draft.isStepAnswered(0))
+    }
+
+    @Test func isoDayRoundTrips() throws {
+        let date = try #require(TripDraft.isoDay.date(from: "2026-12-05"))
+        #expect(TripDraft.isoDay.string(from: date) == "2026-12-05")
+    }
+}
