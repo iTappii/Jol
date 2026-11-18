@@ -1,0 +1,127 @@
+# Route generation settings (SSOT §4, §5). Everything tunable lives here, not in code:
+# weights, thresholds, speeds and prices are starting hypotheses and get calibrated on the pilot
+# (phase 9). Changing a number here changes the next generated plan; no code change needed.
+# Money is in tenge (KZT). Minutes are "minutes from midnight" unless the key says otherwise.
+
+scoring:
+  # Score = interest*I + weather*W + budget*B + rating*R + crowd*C (+ Boost, phase 8).
+  weights: {interest: 0.30, weather: 0.25, budget: 0.20, rating: 0.15, crowd: 0.10}
+  # "Тишина": Crowd grows to 0.30 at the expense of Rating and Interest (SSOT §4).
+  quiet_weights: {interest: 0.20, weather: 0.25, budget: 0.20, rating: 0.05, crowd: 0.30}
+  # Until crowd estimates exist (phase 5) Crowd is a constant, so switching the weights would only
+  # make plans worse. Flip to true in phase 5.
+  crowd_data_available: false
+  crowd_constant: 0.5
+  # Interest of a place that matches none of the tourist's styles (it can still be picked).
+  interest_floor: 0.15
+  # Interest when the tourist chose no styles ("Топ Алматы"): neutral, +bonus for editorial `top`.
+  interest_neutral: 0.5
+  interest_top_bonus: 0.5
+  rating_default: 3.5       # places without a rating
+  budget: {same: 1.0, adjacent: 0.5, far: 0.0, unknown: 0.5}
+
+# Onboarding style -> place tags that satisfy it (tag vocabulary: docs/content-guide.md).
+style_tags:
+  nature: [nature, mountains, views, family]
+  city: [city, shopping, culture, views]
+  food: [food]
+  history: [history, culture, religion]
+  nightlife: [nightlife]
+  quiet: [quiet, nature]
+
+# Weather score table (SSOT §5): condition -> weather type -> score.
+weather_scores:
+  clear:  {outdoor: 1.0, mixed: 0.8, indoor: 0.5}
+  cloudy: {outdoor: 0.6, mixed: 0.8, indoor: 0.7}
+  rain:   {outdoor: 0.1, mixed: 0.4, indoor: 1.0}
+  heat:   {outdoor: 0.3, mixed: 0.6, indoor: 0.9}
+  frost:  {outdoor: 0.3, mixed: 0.5, indoor: 1.0}
+  storm:  {outdoor: 0.0, mixed: 0.3, indoor: 1.0}
+
+weather_classify:
+  clear_precip_below: 20      # % precipitation probability
+  rain_precip_above: 50
+  wind_clear_below_ms: 10     # at or above this a dry day is "cloudy", not "clear"
+  heat_above_c: 33
+  frost_below_c: -15          # mean of daily max and min
+  storm_codes: [95, 96, 99]   # WMO thunderstorm codes
+  storm_gust_ms: 20
+  rain_codes: [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86]
+  forecast_days: 14           # Open-Meteo horizon used by the app; later days use climate
+
+# Almaty monthly climate norms, used for dates beyond the forecast and for "dates unknown".
+# APPROXIMATE, written from memory: check against Open-Meteo Climate API or Kazhydromet before the
+# pilot. precip_prob ~ share of days with rain/snow.
+climate:
+  1:  {t_max: 1,  t_min: -7, precip_prob: 20, wind_ms: 2}
+  2:  {t_max: 3,  t_min: -6, precip_prob: 23, wind_ms: 2}
+  3:  {t_max: 10, t_min: 0,  precip_prob: 33, wind_ms: 3}
+  4:  {t_max: 18, t_min: 7,  precip_prob: 43, wind_ms: 3}
+  5:  {t_max: 23, t_min: 12, precip_prob: 47, wind_ms: 3}
+  6:  {t_max: 28, t_min: 16, precip_prob: 37, wind_ms: 3}
+  7:  {t_max: 31, t_min: 18, precip_prob: 27, wind_ms: 3}
+  8:  {t_max: 30, t_min: 17, precip_prob: 20, wind_ms: 3}
+  9:  {t_max: 24, t_min: 11, precip_prob: 20, wind_ms: 2}
+  10: {t_max: 16, t_min: 5,  precip_prob: 30, wind_ms: 2}
+  11: {t_max: 8,  t_min: -1, precip_prob: 30, wind_ms: 2}
+  12: {t_max: 2,  t_min: -5, precip_prob: 27, wind_ms: 2}
+
+day:
+  start_minute: 570           # 09:30
+  end_minute: 1290            # 21:30, latest return to the stay
+  lunch_start: [720, 840]     # allowed start of lunch 12:00-14:00
+  dinner_start: [1080, 1230]  # 18:00-20:30
+  default_visit_min: 60
+  default_meal_min: 60
+  default_excursion_visit_min: 180
+  pace:
+    calm: {min_sights: 3, max_sights: 4}
+    active: {min_sights: 5, max_sights: 6}
+  hard_cap_sights: 7          # wished places may exceed the pace, but never this
+  max_meals: 2
+  # Dropping a point from a day is only worth it when it cannot be scheduled: these penalties are
+  # far above any realistic detour, so travel time alone never removes a point.
+  drop_penalty_sight: 1000
+  drop_penalty_meal: 800
+  fill_min_score: 0.45        # sights above the pace minimum are added only above this score
+  fill_radius_km: 12          # a new sight must be this close to the day's other sights
+  food_radius_km: 2.5         # lunch/dinner is picked this close to the sights (else nearest)
+  food_fallback_radius_km: 6
+  center: [43.2389, 76.9455]  # base when lodging is ignored ("от центра")
+  proximity_bonus: 0.05       # tie-breaker for sights close to what is already in the day
+  food_proximity_bonus: 0.20  # food weighs distance more: lunch should be near
+  excursion:
+    start_minute: 480         # 08:00
+    end_minute: 1320          # 22:00
+    fill_max_sights: 1        # extra sights near the excursion place
+    fill_radius_km: 15
+    next_day_start_minute: 660  # after an overnight trip the next day starts at 11:00
+
+travel:
+  detour_factor: 1.3          # straight line -> road distance
+  transfer_min_km: 30         # on excursion days legs longer than this are a tour/transfer
+  speeds_kmh: {walk: 4.5, transit: 18, taxi: 28, car: 28, transfer: 55}
+  overhead_min: {walk: 0, transit: 8, taxi: 4, car: 3, transfer: 10}
+  # Default mode of a leg by budget segment (SSOT §4 table). Distances are road km.
+  mode_rules:
+    economy: {walk_max_km: 1.5, then: transit}
+    mid: {walk_max_km: 1.0, transit_max_km: 6, then: taxi}
+    premium: {walk_max_km: 0.5, then: taxi}
+  costs:        # HYPOTHESES, verify with real fares before launch
+    transit_fare_kzt: 100
+    taxi_base_kzt: 600
+    taxi_per_km_kzt: 120
+    car_per_km_kzt: 40
+  excursion_transport_kzt: {economy: 12000, mid: 25000, premium: 50000}  # whole day, both ways
+  guesthouse_night_kzt: {economy: 10000, mid: 20000, premium: 40000}     # overnight excursions
+
+food:
+  default_check_kzt: {economy: 2500, mid: 7000, premium: 15000}   # meals not in the plan
+
+budget:
+  overspend_warn_pct: 15
+  # nights = days - 1 (arrival day counts, departure day has no night)
+
+alternatives:
+  radius_km: 3.0
+  food_radius_km: 1.5
