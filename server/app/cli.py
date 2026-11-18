@@ -69,6 +69,68 @@ def main(argv: list[str] | None = None) -> None:
 
 def _register_phase_commands(sub: argparse._SubParsersAction) -> None:
     """Commands added by later phases register themselves here."""
+    # Phase 1: places and dishes
+    p = sub.add_parser("seed-dishes", help="upsert dishes from data/dishes.yaml")
+    p.set_defaults(func=lambda _a: _seed_dishes())
+
+    p = sub.add_parser("import-osm", help="import places from OSM via Overpass (needs network)")
+    p.add_argument("mode", choices=["seed", "discover"])
+    p.add_argument("--area", action="append", help="discover only these areas")
+    p.set_defaults(func=_import_osm)
+
+    p = sub.add_parser("places-report", help="editorial progress and budget-segment check")
+    p.add_argument("--all", action="store_true", help="list complete places too")
+    p.set_defaults(func=_places_report)
+
+
+def _seed_dishes() -> None:
+    from app.core.db import SessionLocal
+    from app.importers.osm import seed_dishes
+
+    with SessionLocal() as session:
+        print(f"dishes created: {seed_dishes(session)}")
+
+
+def _import_osm(args: argparse.Namespace) -> None:
+    import logging
+
+    from app.core.config import get_settings
+    from app.core.db import SessionLocal
+    from app.importers.osm import OverpassClient, discover, import_seed
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    client = OverpassClient(get_settings().overpass_url)
+    with SessionLocal() as session:
+        if args.mode == "seed":
+            report = import_seed(session, client)
+        else:
+            report = discover(session, client, args.area)
+    print(report.summary())
+
+
+def _places_report(args: argparse.Namespace) -> None:
+    from app.core.db import SessionLocal
+    from app.domain.segments import segment_mismatch
+    from app.models import Place
+
+    with SessionLocal() as session:
+        places = list(session.scalars(select(Place).order_by(Place.is_published.desc(), Place.id)))
+    complete = [p for p in places if not p.missing_fields()]
+    published = [p for p in places if p.is_published]
+    print(f"places: {len(places)}  published: {len(published)}  complete: {len(complete)}"
+          f"  (target ~150 complete and published)\n")
+    for p in places:
+        missing = p.missing_fields()
+        mismatch = segment_mismatch(p)
+        if not missing and not mismatch and not args.all:
+            continue
+        flags = "P" if p.is_published else "-"
+        line = f"[{flags}] {p.id:>5} {p.slug:<40}"
+        if missing:
+            line += f" missing: {', '.join(missing)}"
+        if mismatch:
+            line += f" | segment: {mismatch}"
+        print(line)
 
 
 if __name__ == "__main__":

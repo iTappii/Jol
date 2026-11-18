@@ -1,6 +1,7 @@
-# Local / staging stack: API + PostGIS + S3 (MinIO).
+# Local / staging stack: API + PostGIS + S3 (MinIO) + vector tiles (go-pmtiles).
 #   cp .env.example .env && docker compose up --build
 # API: http://localhost:8000/docs   Admin: http://localhost:8000/admin   MinIO: http://localhost:9001
+# Tiles: run server/scripts/build_tiles.sh once, then http://localhost:8080/almaty.json
 
 services:
   db:
@@ -51,6 +52,12 @@ services:
     depends_on:
       db: { condition: service_healthy }
       minio-init: { condition: service_completed_successfully }
+
+  tiles:
+    image: protomaps/go-pmtiles:latest
+    command: ["serve", "/data", "--port=8080", "--cors=*", "--public-url=${TILES_PUBLIC_URL:-http://localhost:8080}"]
+    volumes: ["./data/tiles:/data:ro"]
+    ports: ["8080:8080"]
 
 volumes:
   db-data:

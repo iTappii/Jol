@@ -21,7 +21,9 @@ struct ServerStatusRow: View {
             case .loading:
                 ProgressView()
             case .ok(let status):
-                Label("\(status.version) · \(status.environment)", systemImage: "checkmark.circle.fill")
+                Label { Text(verbatim: "\(status.version) · \(status.environment)") } icon: {
+                    Image(systemName: "checkmark.circle.fill")
+                }
                     .foregroundStyle(JoLColor.olive)
                     .labelStyle(.titleAndIcon)
             case .failed:

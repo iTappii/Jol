@@ -80,18 +80,22 @@ public struct Chip: View {
 // MARK: - Badge
 
 public struct Badge: View {
-    let text: String
+    let text: Text
     let foreground: Color
     let background: Color
 
-    public init(_ text: String, foreground: Color = JoLColor.olive, background: Color = JoLColor.oliveSoft) {
+    public init(_ text: Text, foreground: Color = JoLColor.olive, background: Color = JoLColor.oliveSoft) {
         self.text = text
         self.foreground = foreground
         self.background = background
     }
 
+    public init(verbatim: String, foreground: Color = JoLColor.olive, background: Color = JoLColor.oliveSoft) {
+        self.init(Text(verbatim), foreground: foreground, background: background)
+    }
+
     public var body: some View {
-        Text(text)
+        text
             .font(JoLFont.text(13, weight: .bold, relativeTo: .caption))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)

@@ -1,0 +1,317 @@
+# Curated core of the ~150 MVP places (SSOT §11). Each entry is resolved to an OSM object:
+#   python -m app.cli import-osm seed
+# `match` is an Overpass tag filter, searched within `radius_m` of `near` (lat, lon).
+# Use `osm: way/123456` instead once the exact object is known — it is faster and exact.
+# Editorial fields here are applied only when the place is created; afterwards the admin wins.
+# Tags use the onboarding vocabulary: nature, city, food, history, nightlife, quiet,
+# plus mountains, views, culture, shopping, family, sport, religion.
+
+places:
+  # --- Mountains near the city ---------------------------------------------------------
+  - slug: medeu
+    name_en: Medeu ice rink
+    name_ru: Каток Медеу
+    match: '["leisure"="ice_rink"]["name"~"Медеу|Medeu",i]'
+    near: [43.1575, 77.0587]
+    radius_m: 3000
+    category: activity
+    weather_type: outdoor
+    tags: [mountains, sport, views, family]
+  - slug: medeu-dam
+    name_en: Medeu dam
+    name_ru: Медеуская плотина
+    match: '["name"~"плотина|dam",i]'
+    near: [43.150, 77.062]
+    radius_m: 3000
+    category: viewpoint
+    weather_type: outdoor
+    tags: [mountains, views, nature]
+  - slug: shymbulak
+    name_en: Shymbulak ski resort
+    name_ru: Шымбулак
+    match: '["name"~"Шымбулак|Chimbulak|Shymbulak",i]'
+    near: [43.128, 77.081]
+    radius_m: 4000
+    category: ski_resort
+    weather_type: outdoor
+    tags: [mountains, sport, views, nature]
+  - slug: kok-tobe
+    name_en: Kok-Tobe hill
+    name_ru: Кок-Тобе
+    match: '["name"~"Кок-Тобе|Көктөбе|Kok-Tobe|Koktobe",i]["tourism"]'
+    near: [43.2333, 76.9767]
+    radius_m: 2500
+    category: viewpoint
+    weather_type: outdoor
+    tags: [views, city, family]
+  - slug: kok-tobe-cable-car
+    name_en: Kok-Tobe cable car
+    name_ru: Канатная дорога на Кок-Тобе
+    match: '["aerialway"]["name"~"Кок-Тобе|Көктөбе|Kok-Tobe|Koktobe",i]'
+    near: [43.2395, 76.9570]
+    radius_m: 2500
+    category: cable_car
+    weather_type: outdoor
+    tags: [views, city]
+  - slug: big-almaty-lake
+    name_en: Big Almaty Lake
+    name_ru: Большое Алматинское озеро
+    match: '["natural"="water"]["name"~"Большое Алматинское|Big Almaty",i]'
+    near: [43.051, 76.985]
+    radius_m: 5000
+    category: nature
+    weather_type: outdoor
+    remoteness: 0.6
+    tags: [nature, mountains, views, quiet]
+  - slug: butakovka-waterfall
+    name_en: Butakovka waterfall
+    name_ru: Бутаковский водопад
+    match: '["waterway"="waterfall"]["name"~"Бутаков",i]'
+    near: [43.165, 77.055]
+    radius_m: 6000
+    category: nature
+    weather_type: outdoor
+    remoteness: 0.4
+    tags: [nature, mountains, quiet]
+  - slug: kok-zhailau
+    name_en: Kok-Zhailau plateau
+    name_ru: Кок-Жайляу
+    match: '["name"~"Кок-Жайляу|Көкжайлау|Kok-Zhailau",i]'
+    near: [43.175, 77.000]
+    radius_m: 6000
+    category: nature
+    weather_type: outdoor
+    remoteness: 0.5
+    tags: [nature, mountains, quiet, sport]
+
+  # --- City centre: history and culture -------------------------------------------------
+  - slug: panfilov-park
+    name_en: Panfilov Park
+    name_ru: Парк 28 гвардейцев-панфиловцев
+    match: '["leisure"="park"]["name"~"панфилов|Panfilov",i]'
+    near: [43.2587, 76.9530]
+    radius_m: 1500
+    category: park
+    weather_type: outdoor
+    tags: [history, city]
+  - slug: ascension-cathedral
+    name_en: Ascension Cathedral
+    name_ru: Вознесенский кафедральный собор
+    match: '["amenity"="place_of_worship"]["name"~"Вознесенск|Ascension",i]'
+    near: [43.2584, 76.9536]
+    radius_m: 1500
+    category: religious
+    weather_type: mixed
+    tags: [history, religion, city]
+  - slug: green-bazaar
+    name_en: Green Bazaar
+    name_ru: Зелёный базар
+    match: '["name"~"Зел[её]ный базар|Green Bazaar|Көк базар",i]'
+    near: [43.2627, 76.9525]
+    radius_m: 1500
+    category: market
+    weather_type: mixed
+    tags: [food, city, culture]
+  - slug: central-state-museum
+    name_en: Central State Museum of Kazakhstan
+    name_ru: Центральный государственный музей РК
+    match: '["tourism"="museum"]["name"~"Центральный государственный музей|Central State Museum",i]'
+    near: [43.2350, 76.9500]
+    radius_m: 2000
+    category: museum
+    weather_type: indoor
+    tags: [history, culture]
+  - slug: kasteyev-museum
+    name_en: Kasteyev State Museum of Arts
+    name_ru: Музей искусств им. Кастеева
+    match: '["tourism"~"museum|gallery"]["name"~"Кастеев|Kasteyev|Kasteev",i]'
+    near: [43.2348, 76.9220]
+    radius_m: 2500
+    category: museum
+    weather_type: indoor
+    tags: [culture, history]
+  - slug: folk-instruments-museum
+    name_en: Museum of Folk Musical Instruments
+    name_ru: Музей народных музыкальных инструментов
+    match: '["tourism"="museum"]["name"~"музыкальных инструментов|Musical Instruments",i]'
+    near: [43.2590, 76.9560]
+    radius_m: 1500
+    category: museum
+    weather_type: indoor
+    tags: [culture, history]
+  - slug: arbat-zhibek-zholy
+    name_en: Arbat (Zhibek Zholy pedestrian street)
+    name_ru: Арбат (улица Жибек Жолы)
+    match: '["highway"="pedestrian"]["name"~"Жибек Жолы|Zhibek Zholy|Арбат",i]'
+    near: [43.2610, 76.9440]
+    radius_m: 1500
+    category: attraction
+    weather_type: outdoor
+    tags: [city, culture, shopping]
+  - slug: republic-square
+    name_en: Republic Square
+    name_ru: Площадь Республики
+    match: '["place"="square"]["name"~"Республики|Республика|Republic",i]'
+    near: [43.2384, 76.9454]
+    radius_m: 1500
+    category: monument
+    weather_type: outdoor
+    tags: [history, city]
+  - slug: abai-opera-theatre
+    name_en: Abai Opera and Ballet Theatre
+    name_ru: Театр оперы и балета им. Абая
+    match: '["amenity"="theatre"]["name"~"оперы и балета|Opera",i]'
+    near: [43.2499, 76.9459]
+    radius_m: 1500
+    category: theatre
+    weather_type: indoor
+    tags: [culture, nightlife]
+  - slug: auezov-drama-theatre
+    name_en: Auezov Kazakh Drama Theatre
+    name_ru: Казахский театр драмы им. Ауэзова
+    match: '["amenity"="theatre"]["name"~"Ауэзов|Әуезов|Auezov",i]'
+    near: [43.24, 76.93]
+    radius_m: 3500
+    category: theatre
+    weather_type: indoor
+    tags: [culture]
+  - slug: lermontov-theatre
+    name_en: Lermontov Russian Drama Theatre
+    name_ru: Русский театр драмы им. Лермонтова
+    match: '["amenity"="theatre"]["name"~"Лермонтов|Lermontov",i]'
+    near: [43.248, 76.946]
+    radius_m: 3000
+    category: theatre
+    weather_type: indoor
+    tags: [culture]
+  - slug: almaty-circus
+    name_en: Kazakh State Circus
+    name_ru: Казахский государственный цирк
+    match: '["name"~"цирк|circus",i]'
+    near: [43.236, 76.916]
+    radius_m: 3500
+    category: theatre
+    weather_type: indoor
+    tags: [family, culture]
+  - slug: central-mosque
+    name_en: Central Mosque of Almaty
+    name_ru: Центральная мечеть Алматы
+    match: '["amenity"="place_of_worship"]["religion"="muslim"]["name"~"Центральная|Орталық|Central",i]'
+    near: [43.270, 76.948]
+    radius_m: 2000
+    category: religious
+    weather_type: mixed
+    tags: [religion, history, city]
+
+  # --- Parks and family -----------------------------------------------------------------
+  - slug: gorky-park
+    name_en: Central Park (Gorky Park)
+    name_ru: Центральный парк культуры и отдыха
+    match: '["leisure"="park"]["name"~"Центральный парк|Горького|Central Park|Gorky",i]'
+    near: [43.2590, 76.9690]
+    radius_m: 2000
+    category: park
+    weather_type: outdoor
+    tags: [family, city]
+  - slug: almaty-zoo
+    name_en: Almaty Zoo
+    name_ru: Алматинский зоопарк
+    match: '["tourism"="zoo"]'
+    near: [43.2580, 76.9670]
+    radius_m: 2500
+    category: activity
+    weather_type: outdoor
+    tags: [family]
+  - slug: botanical-garden
+    name_en: Main Botanical Garden
+    name_ru: Главный ботанический сад
+    match: '["name"~"ботанический сад|Botanical Garden",i]'
+    near: [43.220, 76.915]
+    radius_m: 3000
+    category: park
+    weather_type: outdoor
+    tags: [nature, family, quiet]
+  - slug: first-president-park
+    name_en: First President's Park
+    name_ru: Парк Первого Президента
+    match: '["leisure"="park"]["name"~"Первого Президента|First President",i]'
+    near: [43.189, 76.885]
+    radius_m: 3000
+    category: park
+    weather_type: outdoor
+    tags: [views, city, family]
+
+  # --- Shopping malls (rainy-day indoor options, SSOT §5) ------------------------------
+  - slug: mega-alma-ata
+    name_en: MEGA Alma-Ata
+    name_ru: ТРЦ MEGA Alma-Ata
+    match: '["shop"="mall"]["name"~"MEGA",i]'
+    near: [43.202, 76.892]
+    radius_m: 2500
+    category: mall
+    weather_type: indoor
+    tags: [shopping, family]
+  - slug: dostyk-plaza
+    name_en: Dostyk Plaza
+    name_ru: ТРЦ Dostyk Plaza
+    match: '["shop"="mall"]["name"~"Dostyk Plaza|Достык Плаза",i]'
+    near: [43.233, 76.957]
+    radius_m: 2000
+    category: mall
+    weather_type: indoor
+    tags: [shopping, food]
+  - slug: esentai-mall
+    name_en: Esentai Mall
+    name_ru: Esentai Mall
+    match: '["shop"="mall"]["name"~"Esentai",i]'
+    near: [43.218, 76.928]
+    radius_m: 2000
+    category: mall
+    weather_type: indoor
+    tags: [shopping, food]
+
+  # --- Day trips (SSOT §4: never on the first or last day) ------------------------------
+  - slug: charyn-canyon
+    name_en: Charyn Canyon (Valley of Castles)
+    name_ru: Чарынский каньон (Долина замков)
+    match: '["name"~"Долина замков|Valley of Castles|Чарын",i]'
+    near: [43.354, 79.078]
+    radius_m: 15000
+    category: nature
+    weather_type: outdoor
+    is_day_trip: true
+    remoteness: 0.9
+    tags: [nature, views, quiet]
+  - slug: kolsai-lakes
+    name_en: Kolsai Lakes
+    name_ru: Кольсайские озёра
+    match: '["natural"="water"]["name"~"Кольсай|Көлсай|Kolsai",i]'
+    near: [42.941, 78.326]
+    radius_m: 10000
+    category: nature
+    weather_type: outdoor
+    is_day_trip: true
+    remoteness: 0.9
+    tags: [nature, mountains, quiet]
+  - slug: kaindy-lake
+    name_en: Kaindy Lake
+    name_ru: Озеро Каинды
+    match: '["natural"="water"]["name"~"Каинды|Қайыңды|Kaindy",i]'
+    near: [42.984, 78.465]
+    radius_m: 10000
+    category: nature
+    weather_type: outdoor
+    is_day_trip: true
+    remoteness: 0.95
+    tags: [nature, mountains, quiet]
+  - slug: issyk-lake
+    name_en: Issyk Lake
+    name_ru: Иссыкское озеро
+    match: '["natural"="water"]["name"~"Иссык|Есік|Issyk",i]'
+    near: [43.253, 77.485]
+    radius_m: 8000
+    category: nature
+    weather_type: outdoor
+    is_day_trip: true
+    remoteness: 0.6
+    tags: [nature, mountains, history]

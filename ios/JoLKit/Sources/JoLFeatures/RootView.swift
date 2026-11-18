@@ -32,6 +32,7 @@ public struct RootView: View {
         }
         .tint(JoLColor.accent)
         .environment(\.locale, app.profile.language.locale)
+        .task { await app.loadConfig() }
     }
 }
 

@@ -1,15 +1,11 @@
 import uuid
 
-from sqlalchemy import Boolean, Enum, String, Uuid
+from sqlalchemy import Boolean, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
 from app.models.enums import Currency, Language, Navigator, Role
-
-
-def _enum(e: type) -> Enum:
-    return Enum(e, native_enum=False, length=16, validate_strings=True,
-                values_callable=lambda x: [m.value for m in x])
+from app.models.types import str_enum as _enum
 
 
 class User(TimestampMixin, Base):
@@ -24,8 +20,12 @@ class User(TimestampMixin, Base):
     role: Mapped[Role] = mapped_column(_enum(Role), default=Role.tourist, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    language: Mapped[Language] = mapped_column(_enum(Language), default=Language.en, nullable=False)
-    currency: Mapped[Currency] = mapped_column(_enum(Currency), default=Currency.KZT, nullable=False)
+    language: Mapped[Language] = mapped_column(
+        _enum(Language), default=Language.en, nullable=False
+    )
+    currency: Mapped[Currency] = mapped_column(
+        _enum(Currency), default=Currency.KZT, nullable=False
+    )
     country: Mapped[str | None] = mapped_column(String(2))  # ISO 3166-1 alpha-2
     default_navigator: Mapped[Navigator] = mapped_column(
         _enum(Navigator), default=Navigator.apple, nullable=False

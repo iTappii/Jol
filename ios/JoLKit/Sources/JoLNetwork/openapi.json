@@ -1,6 +1,211 @@
 {
   "components": {
     "schemas": {
+      "AppConfig": {
+        "properties": {
+          "currency_rates": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyRate"
+            },
+            "title": "Currency Rates",
+            "type": "array"
+          },
+          "map_center_lat": {
+            "title": "Map Center Lat",
+            "type": "number"
+          },
+          "map_center_lon": {
+            "title": "Map Center Lon",
+            "type": "number"
+          },
+          "map_zoom": {
+            "title": "Map Zoom",
+            "type": "number"
+          },
+          "offline_regions": {
+            "items": {
+              "$ref": "#/components/schemas/OfflineRegion"
+            },
+            "title": "Offline Regions",
+            "type": "array"
+          },
+          "style_url": {
+            "description": "MapLibre style; append ?lang=en|ru",
+            "title": "Style Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "style_url",
+          "map_center_lat",
+          "map_center_lon",
+          "map_zoom",
+          "offline_regions",
+          "currency_rates"
+        ],
+        "title": "AppConfig",
+        "type": "object"
+      },
+      "BudgetSegment": {
+        "enum": [
+          "economy",
+          "mid",
+          "premium"
+        ],
+        "title": "BudgetSegment",
+        "type": "string"
+      },
+      "Currency": {
+        "enum": [
+          "KZT",
+          "USD",
+          "EUR",
+          "RUB"
+        ],
+        "title": "Currency",
+        "type": "string"
+      },
+      "CurrencyRate": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "kzt_per_unit": {
+            "title": "Kzt Per Unit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "kzt_per_unit"
+        ],
+        "title": "CurrencyRate",
+        "type": "object"
+      },
+      "DayHours": {
+        "properties": {
+          "intervals": {
+            "description": "Empty = closed that day",
+            "items": {
+              "$ref": "#/components/schemas/HoursInterval"
+            },
+            "title": "Intervals",
+            "type": "array"
+          },
+          "weekday": {
+            "description": "1 = Monday … 7 = Sunday",
+            "maximum": 7,
+            "minimum": 1,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "intervals"
+        ],
+        "title": "DayHours",
+        "type": "object"
+      },
+      "DishDetail": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_url": {
+            "title": "Photo Url",
+            "type": "string"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceSummary"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "places"
+        ],
+        "title": "DishDetail",
+        "type": "object"
+      },
+      "DishList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DishSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DishList",
+        "type": "object"
+      },
+      "DishSummary": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_url": {
+            "title": "Photo Url",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "title": "DishSummary",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "environment": {
@@ -23,6 +228,405 @@
         ],
         "title": "Health",
         "type": "object"
+      },
+      "HoursInterval": {
+        "properties": {
+          "closes": {
+            "description": "May be earlier than opens: past midnight",
+            "examples": [
+              "18:00"
+            ],
+            "title": "Closes",
+            "type": "string"
+          },
+          "opens": {
+            "examples": [
+              "09:00"
+            ],
+            "title": "Opens",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opens",
+          "closes"
+        ],
+        "title": "HoursInterval",
+        "type": "object"
+      },
+      "Language": {
+        "enum": [
+          "en",
+          "ru"
+        ],
+        "title": "Language",
+        "type": "string"
+      },
+      "OfflineRegion": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "max_lat": {
+            "title": "Max Lat",
+            "type": "number"
+          },
+          "max_lon": {
+            "title": "Max Lon",
+            "type": "number"
+          },
+          "max_zoom": {
+            "title": "Max Zoom",
+            "type": "integer"
+          },
+          "min_lat": {
+            "title": "Min Lat",
+            "type": "number"
+          },
+          "min_lon": {
+            "title": "Min Lon",
+            "type": "number"
+          },
+          "min_zoom": {
+            "title": "Min Zoom",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "min_lat",
+          "min_lon",
+          "max_lat",
+          "max_lon",
+          "min_zoom",
+          "max_zoom"
+        ],
+        "title": "OfflineRegion",
+        "type": "object"
+      },
+      "PlaceCategory": {
+        "enum": [
+          "attraction",
+          "museum",
+          "theatre",
+          "park",
+          "nature",
+          "viewpoint",
+          "ski_resort",
+          "cable_car",
+          "activity",
+          "monument",
+          "religious",
+          "market",
+          "mall",
+          "restaurant",
+          "cafe",
+          "bar",
+          "other"
+        ],
+        "title": "PlaceCategory",
+        "type": "string"
+      },
+      "PlaceDetail": {
+        "description": "Place card (SSOT §10). Crowd, best time and points blocks arrive in later phases.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "altitude_m": {
+            "title": "Altitude M",
+            "type": "integer"
+          },
+          "avg_check_kzt": {
+            "title": "Avg Check Kzt",
+            "type": "integer"
+          },
+          "category": {
+            "$ref": "#/components/schemas/PlaceCategory"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/DishSummary"
+            },
+            "title": "Dishes",
+            "type": "array"
+          },
+          "distance_m": {
+            "description": "Only in /places/nearby",
+            "title": "Distance M",
+            "type": "number"
+          },
+          "entry_price_kzt": {
+            "title": "Entry Price Kzt",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_day_trip": {
+            "title": "Is Day Trip",
+            "type": "boolean"
+          },
+          "is_open_now": {
+            "description": "None = hours unknown",
+            "title": "Is Open Now",
+            "type": "boolean"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_status_until": {
+            "description": "When is_open_now flips next (Asia/Almaty)",
+            "format": "date-time",
+            "title": "Open Status Until",
+            "type": "string"
+          },
+          "opening_hours": {
+            "description": "Raw OSM opening_hours",
+            "title": "Opening Hours",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "photo_url": {
+            "title": "Photo Url",
+            "type": "string"
+          },
+          "photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Photo Urls",
+            "type": "array"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "number"
+          },
+          "remoteness": {
+            "title": "Remoteness",
+            "type": "number"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/BudgetSegment"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "visit_duration_min": {
+            "title": "Visit Duration Min",
+            "type": "integer"
+          },
+          "weather_type": {
+            "$ref": "#/components/schemas/WeatherType"
+          },
+          "website": {
+            "title": "Website",
+            "type": "string"
+          },
+          "weekly_hours": {
+            "description": "Empty when hours are unknown",
+            "items": {
+              "$ref": "#/components/schemas/DayHours"
+            },
+            "title": "Weekly Hours",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "category",
+          "weather_type",
+          "lat",
+          "lon",
+          "is_day_trip",
+          "tags",
+          "weekly_hours",
+          "photo_urls",
+          "dishes"
+        ],
+        "title": "PlaceDetail",
+        "type": "object"
+      },
+      "PlaceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "PlaceList",
+        "type": "object"
+      },
+      "PlaceSummary": {
+        "description": "Enough to draw a pin and a list row.",
+        "properties": {
+          "avg_check_kzt": {
+            "title": "Avg Check Kzt",
+            "type": "integer"
+          },
+          "category": {
+            "$ref": "#/components/schemas/PlaceCategory"
+          },
+          "distance_m": {
+            "description": "Only in /places/nearby",
+            "title": "Distance M",
+            "type": "number"
+          },
+          "entry_price_kzt": {
+            "title": "Entry Price Kzt",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_day_trip": {
+            "title": "Is Day Trip",
+            "type": "boolean"
+          },
+          "is_open_now": {
+            "description": "None = hours unknown",
+            "title": "Is Open Now",
+            "type": "boolean"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_url": {
+            "title": "Photo Url",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "number"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/BudgetSegment"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "weather_type": {
+            "$ref": "#/components/schemas/WeatherType"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "category",
+          "weather_type",
+          "lat",
+          "lon",
+          "is_day_trip"
+        ],
+        "title": "PlaceSummary",
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WeatherType": {
+        "enum": [
+          "indoor",
+          "outdoor",
+          "mixed"
+        ],
+        "title": "WeatherType",
+        "type": "string"
       }
     }
   },
@@ -49,7 +653,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Get Health",
+        "summary": "getHealth",
         "tags": [
           "health"
         ]
@@ -81,9 +685,408 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Get Readiness",
+        "summary": "getReadiness",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/config": {
+      "get": {
+        "description": "Everything the app needs before showing the map.",
+        "operationId": "getAppConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "getAppConfig",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/v1/dishes": {
+      "get": {
+        "operationId": "listDishes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DishList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "listDishes",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/dishes/{dish_id}": {
+      "get": {
+        "description": "A dish and the published places that serve it.",
+        "operationId": "getDish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dish_id",
+            "required": true,
+            "schema": {
+              "title": "Dish Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DishDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "getDish",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/places": {
+      "get": {
+        "description": "Published places for the map and lists. Filters match the Explore screen.",
+        "operationId": "listPlaces",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language"
+            }
+          },
+          {
+            "description": "Search in names and tags",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 80,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PlaceCategory"
+            }
+          },
+          {
+            "in": "query",
+            "name": "weather_type",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WeatherType"
+            }
+          },
+          {
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BudgetSegment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "open_now",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Open Now",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day_trip",
+            "required": false,
+            "schema": {
+              "title": "Day Trip",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "listPlaces",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/places/nearby": {
+      "get": {
+        "description": "Published places within `radius_m`, nearest first (PostGIS, geodesic metres).",
+        "operationId": "listNearbyPlaces",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": true,
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lon",
+            "required": true,
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radius_m",
+            "required": false,
+            "schema": {
+              "default": 3000,
+              "maximum": 100000,
+              "minimum": 50,
+              "title": "Radius M",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PlaceCategory"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "listNearbyPlaces",
+        "tags": [
+          "places"
+        ]
+      }
+    },
+    "/v1/places/{place_id}": {
+      "get": {
+        "operationId": "getPlace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "place_id",
+            "required": true,
+            "schema": {
+              "title": "Place Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "getPlace",
+        "tags": [
+          "places"
         ]
       }
     }

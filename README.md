@@ -20,6 +20,17 @@ docker compose up --build            # API :8000, admin :8000/admin, MinIO :9001
 docker compose exec api python -m app.cli create-staff you@example.com --role admin
 ```
 
+Phase 1 data and map:
+
+```bash
+docker compose exec api python -m app.cli seed-dishes
+docker compose exec api python -m app.cli import-osm seed       # needs internet (Overpass API)
+./server/scripts/build_tiles.sh && docker compose up -d tiles   # Almaty vector tiles
+docker compose exec api python -m app.cli places-report         # editorial progress
+```
+
+Editors: see [`docs/content-guide.md`](docs/content-guide.md).
+
 Without Docker:
 
 ```bash

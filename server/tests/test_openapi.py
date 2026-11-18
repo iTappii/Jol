@@ -24,6 +24,11 @@ def test_simplify_nullable_rewrites_anyof_and_required():
     assert out["properties"]["c"] == {"$ref": "#/components/schemas/X"}
 
 
+def test_ref_siblings_are_dropped():
+    param = {"name": "lang", "schema": {"$ref": "#/components/schemas/Language", "default": "en"}}
+    assert simplify_nullable(param)["schema"] == {"$ref": "#/components/schemas/Language"}
+
+
 def test_schema_has_no_null_branches():
     text = json.dumps(app.openapi())
     assert '{"type": "null"}' not in text
@@ -32,6 +37,9 @@ def test_schema_has_no_null_branches():
 def test_operation_ids_are_route_names():
     paths = app.openapi()["paths"]
     assert paths["/health"]["get"]["operationId"] == "getHealth"
+    assert paths["/v1/places"]["get"]["operationId"] == "listPlaces"
+    assert paths["/v1/places/{place_id}"]["get"]["operationId"] == "getPlace"
+    assert "/v1/map/style.json" not in paths
 
 
 def test_committed_schema_is_up_to_date():

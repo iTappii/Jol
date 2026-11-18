@@ -51,6 +51,11 @@ def simplify_nullable(node: Any) -> Any:
     if _is_nullable(node):
         node = _strip_null(node)
 
+    # `$ref` with sibling keys (title, default) is legal in 3.1 but not every generator reads
+    # it the same way; the referenced schema already carries everything Swift needs.
+    if isinstance(node.get("$ref"), str) and len(node) > 1:
+        return {"$ref": node["$ref"]}
+
     return {k: simplify_nullable(v) for k, v in node.items()}
 
 
