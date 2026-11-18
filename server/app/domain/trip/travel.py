@@ -24,6 +24,7 @@ def haversine_km(a: Point, b: Point) -> float:
 class RoadMetrics(Protocol):
     """Road distance (km) and driving / walking minutes between two points."""
 
+    def prefetch(self, points: list[Point]) -> None: ...
     def road_km(self, a: Point, b: Point) -> float: ...
     def drive_min(self, a: Point, b: Point) -> float | None: ...
     def walk_min(self, a: Point, b: Point) -> float | None: ...
@@ -34,6 +35,9 @@ class StraightLine:
 
     def __init__(self, detour_factor: float) -> None:
         self.detour = detour_factor
+
+    def prefetch(self, points: list[Point]) -> None:
+        return None
 
     def road_km(self, a: Point, b: Point) -> float:
         return haversine_km(a, b) * self.detour

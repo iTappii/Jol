@@ -292,7 +292,7 @@ places:
     weather_type: outdoor
     is_day_trip: true
     remoteness: 0.9
-    tags: [nature, mountains, quiet]
+    tags: [nature, mountains, quiet, overnight]
   - slug: kaindy-lake
     name_en: Kaindy Lake
     name_ru: Озеро Каинды
@@ -303,7 +303,7 @@ places:
     weather_type: outdoor
     is_day_trip: true
     remoteness: 0.95
-    tags: [nature, mountains, quiet]
+    tags: [nature, mountains, quiet, overnight]
   - slug: issyk-lake
     name_en: Issyk Lake
     name_ru: Иссыкское озеро

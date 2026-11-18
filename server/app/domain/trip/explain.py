@@ -106,3 +106,68 @@ class TemplateExplainer:
 def theme_label(code: str, lang: str) -> str:
     table = THEMES.get(lang, THEMES["en"])
     return table.get(code, table["mixed"])
+
+
+UNPLACED = {
+    "en": {
+        "trip_too_short": "A full-day trip needs at least 3 days (not the first or last day).",
+        "no_excursion_day": "No free middle day left for another day trip.",
+        "closed": "It is closed on the days when it would fit.",
+        "no_capacity": "Your days are already full.",
+        "no_time": "It did not fit into the day's schedule.",
+        "no_place_for_dish": "We do not have a place serving this dish yet.",
+        "no_meal_slot": "No free lunch or dinner slot at a place that serves it.",
+        "not_available": "This place is not available.",
+    },
+    "ru": {
+        "trip_too_short": (
+            "Для поездки на целый день нужно минимум 3 дня (не первый и не последний)."
+        ),
+        "no_excursion_day": "Не осталось свободного среднего дня для ещё одной поездки.",
+        "closed": "В дни, когда оно подошло бы, оно закрыто.",
+        "no_capacity": "Дни уже заполнены.",
+        "no_time": "Не поместилось в расписание дня.",
+        "no_place_for_dish": "Пока нет места, где подают это блюдо.",
+        "no_meal_slot": "Нет свободного обеда или ужина там, где его подают.",
+        "not_available": "Это место недоступно.",
+    },
+}
+
+WARNINGS = {
+    "en": {
+        "day_over_budget": "Day {day_no} is about {spend} ₸ against a {budget} ₸ budget.",
+        "trip_over_budget": "The plan costs about {spend} ₸ against a {budget} ₸ budget.",
+        "overnight_needed": "This trip needs a night near the place; a guesthouse is included.",
+        "forecast_unavailable": "The weather forecast was unavailable; typical weather is used.",
+        "stay_not_found": "We could not find your address; the plan starts from the city centre.",
+        "lodging_exceeds_budget": "Lodging costs more than your budget; the plan uses Economy.",
+        "links_not_supported": "Booking links are not read yet; please type the address.",
+    },
+    "ru": {
+        "day_over_budget": "День {day_no}: около {spend} ₸ при бюджете {budget} ₸.",
+        "trip_over_budget": "План стоит около {spend} ₸ при бюджете {budget} ₸.",
+        "overnight_needed": "Для этой поездки нужна ночёвка рядом; гостевой дом учтён.",
+        "forecast_unavailable": "Прогноз погоды недоступен, использована типичная погода.",
+        "stay_not_found": "Не нашли ваш адрес; план строится от центра города.",
+        "lodging_exceeds_budget": "Жильё стоит дороже бюджета; в плане сегмент «Эконом».",
+        "links_not_supported": "Ссылки на бронирование пока не читаем; введите адрес.",
+    },
+}
+
+
+def unplaced_text(code: str, lang: str) -> str:
+    table = UNPLACED.get(lang, UNPLACED["en"])
+    return table.get(code, table["no_time"])
+
+
+def warning_text(code: str, params: dict, lang: str) -> str:
+    table = WARNINGS.get(lang, WARNINGS["en"])
+    template = table.get(code, code)
+    data = {**params, "day_no": int(params.get("day", 0)) + 1}
+    for key in ("spend", "budget"):
+        if f"{key}_kzt" in data:
+            data[key] = f"{int(data[key + '_kzt']):,}".replace(",", " ")
+    try:
+        return template.format(**data)
+    except (KeyError, ValueError):
+        return template

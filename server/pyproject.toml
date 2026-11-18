@@ -19,6 +19,8 @@ dependencies = [
     "tzdata>=2024.1",
     "httpx>=0.28",
     "pyyaml>=6.0",
+    "pyjwt[crypto]>=2.9",
+    "ortools>=9.11",
 ]
 
 [project.optional-dependencies]

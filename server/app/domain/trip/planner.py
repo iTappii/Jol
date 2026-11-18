@@ -472,6 +472,7 @@ class _Planner:
 
     def _solve(self, day: _Day) -> tuple[list[_Pick], Solution]:
         picks, nodes = self._nodes(day)
+        self.travel.metrics.prefetch([day.base, *(pk.place.point for pk in picks)])
 
         def point(i: int) -> Point:
             return day.base if i == DEPOT else picks[i].place.point
