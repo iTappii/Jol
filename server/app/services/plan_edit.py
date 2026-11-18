@@ -392,6 +392,10 @@ class Replacement:
 def replacements_for(db: Session, trip: Trip, item_id: int, deps: EditDeps) -> list[Replacement]:
     """Up to three places that could take the item's slot, best first (SSOT §4: "заменить
     точку — 3 альтернативы того же типа рядом")."""
+    db.expire_all()  # rows as stored, not as this session happened to build them
+    fresh = load_trip(db, trip.id)
+    assert fresh is not None
+    trip = fresh
     days = day_states(trip)
     state = next((s for s in days.values() if any(i.item_id == item_id for i in s.items)), None)
     if state is None:

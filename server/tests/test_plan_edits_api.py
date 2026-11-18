@@ -24,7 +24,7 @@ def edit(env, t, headers, ops, client_id=None, versions=None):  # noqa: F811
     touched |= {o["to_day_id"] for o in ops if o.get("to_day_id")}
     body = {
         "client_id": client_id or uuid.uuid4().hex,
-        "base_versions": versions or [{"day_id": d, "version": days[d]} for d in touched],
+        "base_versions": versions if versions is not None else [{"day_id": d, "version": days[d]} for d in touched],
         "ops": ops,
     }
     return env.api.post(f"/v1/trips/{t['id']}/edits", json=body, headers=headers)
@@ -64,12 +64,11 @@ def test_marks_do_not_bump_the_version_or_conflict(env):  # noqa: F811
 def test_stale_version_is_409_and_changes_nothing(env):  # noqa: F811
     t, h = make_trip(env)
     day = t["days"][0]
-    a, b = [i for i in day["items"] if i["kind"] == "sight"][:2]
-    assert edit(env, t, h, [{"op": "remove", "day_id": day["id"], "item_id": a["id"]}]
-                ).status_code == 200
-    r = edit(env, t, h, [{"op": "remove", "day_id": day["id"], "item_id": b["id"]}])
+    assert edit(env, t, h, [{"op": "remove", "day_id": day["id"],
+                             "item_id": first_sight(day)["id"]}]).status_code == 200
+    r = edit(env, t, h, [{"op": "set_day_mode", "day_id": day["id"], "mode": "taxi"}])
     assert r.status_code == 409 and r.json()["code"] == "version_conflict"
-    assert env.db.get(PlanItem, b["id"]) is not None
+    assert env.db.get(DayPlan, day["id"]).day_mode is None
 
 
 def test_retry_with_the_same_client_id_is_harmless(env):  # noqa: F811
