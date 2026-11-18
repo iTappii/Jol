@@ -164,6 +164,18 @@ def _trip_funnel(args: argparse.Namespace) -> None:
               f"{(p50 or 0):>8.0f}{(p95 or 0):>8.0f}")
     if not rows:
         print("no trips yet")
+    visited = text("""
+        SELECT (i.visited_at AT TIME ZONE 'Asia/Almaty')::date AS day,
+               count(*) AS visited, count(DISTINCT d.trip_id) AS trips
+        FROM plan_items i JOIN day_plans d ON d.id = i.day_plan_id
+        WHERE i.visited_at > now() - make_interval(days => :days)
+        GROUP BY 1 ORDER BY 1 DESC
+    """)
+    with SessionLocal() as session:
+        marks = session.execute(visited, {"days": args.days}).all()
+    print(f"\n{'day':<12}{'visited points':>15}{'trips':>7}")
+    for day, count, trips in marks:
+        print(f"{day!s:<12}{count:>15}{trips:>7}")
     print("\ntarget (SSOT §11): saved >= 40% of shown routes; generation about a minute at most")
 
 
