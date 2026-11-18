@@ -47,6 +47,7 @@
         "type": "object"
       },
       "BudgetSegment": {
+        "description": "SSOT §4 budget segments: Эконом / Средний / Премиум.",
         "enum": [
           "economy",
           "mid",
@@ -94,8 +95,8 @@
           },
           "weekday": {
             "description": "1 = Monday … 7 = Sunday",
-            "maximum": 7,
-            "minimum": 1,
+            "maximum": 7.0,
+            "minimum": 1.0,
             "title": "Weekday",
             "type": "integer"
           }
@@ -588,6 +589,13 @@
       },
       "ValidationError": {
         "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
           "loc": {
             "items": {
               "anyOf": [
@@ -620,6 +628,7 @@
         "type": "object"
       },
       "WeatherType": {
+        "description": "SSOT §2: where the visit happens, drives the Weather score (§5).",
         "enum": [
           "indoor",
           "outdoor",
@@ -653,7 +662,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "getHealth",
+        "summary": "Gethealth",
         "tags": [
           "health"
         ]
@@ -685,7 +694,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "getReadiness",
+        "summary": "Getreadiness",
         "tags": [
           "health"
         ]
@@ -707,7 +716,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "getAppConfig",
+        "summary": "Getappconfig",
         "tags": [
           "config"
         ]
@@ -748,7 +757,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "listDishes",
+        "summary": "Listdishes",
         "tags": [
           "places"
         ]
@@ -809,7 +818,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "getDish",
+        "summary": "Getdish",
         "tags": [
           "places"
         ]
@@ -834,6 +843,7 @@
             "name": "q",
             "required": false,
             "schema": {
+              "description": "Search in names and tags",
               "maxLength": 80,
               "title": "Q",
               "type": "string"
@@ -928,7 +938,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "listPlaces",
+        "summary": "Listplaces",
         "tags": [
           "places"
         ]
@@ -1024,7 +1034,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "listNearbyPlaces",
+        "summary": "Listnearbyplaces",
         "tags": [
           "places"
         ]
@@ -1084,7 +1094,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "getPlace",
+        "summary": "Getplace",
         "tags": [
           "places"
         ]
