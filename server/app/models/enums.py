@@ -90,3 +90,79 @@ CATEGORY_WEATHER: dict[PlaceCategory, WeatherType] = {
 
 #: Categories that count as "food near the points" in route generation (phase 2).
 FOOD_CATEGORIES = {PlaceCategory.restaurant, PlaceCategory.cafe, PlaceCategory.bar}
+
+
+# --- phase 2: trips and sign-in -----------------------------------------------------------------
+
+
+class Pace(StrEnum):
+    calm = "calm"  # 3-4 sights a day
+    active = "active"  # 5-6 sights a day
+
+
+class Transport(StrEnum):
+    walk_transit = "walk_transit"
+    taxi = "taxi"
+    own_car = "own_car"
+
+
+class Style(StrEnum):
+    """Onboarding step 6 chips (SSOT §3)."""
+
+    nature = "nature"
+    city = "city"
+    food = "food"
+    history = "history"
+    nightlife = "nightlife"
+    quiet = "quiet"  # "подальше от людей"
+
+
+class LodgingMode(StrEnum):
+    booked = "booked"  # Уже забронировал
+    suggest = "suggest"  # Подберите мне (phase 6; until then: from the centre)
+    ignore = "ignore"  # Не учитывать
+
+
+class BudgetScope(StrEnum):
+    trip = "trip"
+    day = "day"
+
+
+class WishKind(StrEnum):
+    place = "place"
+    dish = "dish"
+
+
+class WishStatus(StrEnum):
+    planned = "planned"  # в плане
+    unplaced = "unplaced"  # не влезло
+
+
+class StaySource(StrEnum):
+    own = "own"
+    suggested = "suggested"
+
+
+class ItemKind(StrEnum):
+    sight = "sight"
+    meal = "meal"
+
+
+class ItemStatus(StrEnum):
+    planned = "planned"
+    visited = "visited"
+    skipped = "skipped"
+
+
+class TravelMode(StrEnum):
+    walk = "walk"
+    transit = "transit"
+    taxi = "taxi"
+    car = "car"
+    transfer = "transfer"
+
+
+class AuthProvider(StrEnum):
+    apple = "apple"
+    google = "google"
+    email = "email"
