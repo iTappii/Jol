@@ -22,11 +22,9 @@ def edit(env, t, headers, ops, client_id=None, versions=None):  # noqa: F811
     days = {d["id"]: d["version"] for d in t["days"]}
     touched = {o["day_id"] for o in ops if o["op"] != "set_status"}
     touched |= {o["to_day_id"] for o in ops if o.get("to_day_id")}
-    body = {
-        "client_id": client_id or uuid.uuid4().hex,
-        "base_versions": versions if versions is not None else [{"day_id": d, "version": days[d]} for d in touched],
-        "ops": ops,
-    }
+    if versions is None:
+        versions = [{"day_id": d, "version": days[d]} for d in touched]
+    body = {"client_id": client_id or uuid.uuid4().hex, "base_versions": versions, "ops": ops}
     return env.api.post(f"/v1/trips/{t['id']}/edits", json=body, headers=headers)
 
 
