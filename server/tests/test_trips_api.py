@@ -366,6 +366,9 @@ def test_list_shows_only_my_trips_newest_first(env):
     first = env.api.post("/v1/trips/generate", json=request(days=2), headers=auth(a)).json()
     second = env.api.post("/v1/trips/generate", json=request(days=4), headers=auth(a)).json()
     env.api.post("/v1/trips/generate", json=request(), headers=auth(b))
+    # one transaction means one now(): space the creation times out explicitly
+    env.db.get(Trip, uuid.UUID(first["id"])).created_at -= timedelta(hours=1)
+    env.db.flush()
     env.api.post("/v1/trips/generate", json=request())  # anonymous: nobody's list
     r = env.api.get("/v1/trips", headers=auth(a)).json()["items"]
     assert [i["id"] for i in r] == [second["id"], first["id"]]
