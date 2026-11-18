@@ -3,47 +3,47 @@
 # Photos: add an S3 key or URL in the admin.
 dishes:
   - slug: beshbarmak
-    name_en: Beshbarmak
-    name_ru: Бешбармак
-    description_en: Kazakhstan's national dish: boiled meat (usually horse or lamb) over wide hand-cut noodles with onion broth sauce.
-    description_ru: Главное блюдо казахской кухни — отварное мясо (чаще конина или баранина) на широкой домашней лапше с луковым соусом.
+    name_en: "Beshbarmak"
+    name_ru: "Бешбармак"
+    description_en: "Kazakhstan's national dish: boiled meat (usually horse or lamb) over wide hand-cut noodles with onion broth sauce."
+    description_ru: "Главное блюдо казахской кухни — отварное мясо (чаще конина или баранина) на широкой домашней лапше с луковым соусом."
   - slug: lagman
-    name_en: Lagman
-    name_ru: Лагман
-    description_en: Hand-pulled noodles with stir-fried meat and vegetables, from Uyghur cuisine; served as soup or "fried" style.
-    description_ru: Тянутая лапша с обжаренным мясом и овощами из уйгурской кухни — в виде супа или жареный.
+    name_en: "Lagman"
+    name_ru: "Лагман"
+    description_en: "Hand-pulled noodles with stir-fried meat and vegetables, from Uyghur cuisine; served as soup or \"fried\" style."
+    description_ru: "Тянутая лапша с обжаренным мясом и овощами из уйгурской кухни — в виде супа или жареный."
   - slug: plov
-    name_en: Plov
-    name_ru: Плов
-    description_en: Rice cooked in a kazan with lamb, carrots and spices; every family and region has its own version.
-    description_ru: Рис, приготовленный в казане с бараниной, морковью и специями; у каждой семьи свой рецепт.
+    name_en: "Plov"
+    name_ru: "Плов"
+    description_en: "Rice cooked in a kazan with lamb, carrots and spices; every family and region has its own version."
+    description_ru: "Рис, приготовленный в казане с бараниной, морковью и специями; у каждой семьи свой рецепт."
   - slug: baursak
-    name_en: Baursak
-    name_ru: Баурсаки
-    description_en: Golden fried dough pieces served with tea and at every celebration.
-    description_ru: Пышные жареные кусочки теста — к чаю и на любом празднике.
+    name_en: "Baursak"
+    name_ru: "Баурсаки"
+    description_en: "Golden fried dough pieces served with tea and at every celebration."
+    description_ru: "Пышные жареные кусочки теста — к чаю и на любом празднике."
   - slug: kumys
-    name_en: Kumys
-    name_ru: Кумыс
-    description_en: Fermented mare's milk, slightly sour and fizzy; best in late spring and summer.
-    description_ru: Кисломолочный напиток из кобыльего молока, слегка шипучий; лучший — в конце весны и летом.
+    name_en: "Kumys"
+    name_ru: "Кумыс"
+    description_en: "Fermented mare's milk, slightly sour and fizzy; best in late spring and summer."
+    description_ru: "Кисломолочный напиток из кобыльего молока, слегка шипучий; лучший — в конце весны и летом."
   - slug: shubat
-    name_en: Shubat
-    name_ru: Шубат
-    description_en: Fermented camel's milk, thicker and richer than kumys.
-    description_ru: Кисломолочный напиток из верблюжьего молока, гуще и жирнее кумыса.
+    name_en: "Shubat"
+    name_ru: "Шубат"
+    description_en: "Fermented camel's milk, thicker and richer than kumys."
+    description_ru: "Кисломолочный напиток из верблюжьего молока, гуще и жирнее кумыса."
   - slug: samsa
-    name_en: Samsa
-    name_ru: Самса
-    description_en: Flaky pastry filled with meat and onion, baked in a tandoor oven.
-    description_ru: Слоёная выпечка с мясом и луком, запечённая в тандыре.
+    name_en: "Samsa"
+    name_ru: "Самса"
+    description_en: "Flaky pastry filled with meat and onion, baked in a tandoor oven."
+    description_ru: "Слоёная выпечка с мясом и луком, запечённая в тандыре."
   - slug: manty
-    name_en: Manty
-    name_ru: Манты
-    description_en: Large steamed dumplings with minced meat and onion, often with pumpkin.
-    description_ru: Крупные паровые пельмени с рубленым мясом и луком, часто с тыквой.
+    name_en: "Manty"
+    name_ru: "Манты"
+    description_en: "Large steamed dumplings with minced meat and onion, often with pumpkin."
+    description_ru: "Крупные паровые пельмени с рубленым мясом и луком, часто с тыквой."
   - slug: kazy
-    name_en: Kazy
-    name_ru: Казы
-    description_en: Traditional horse-meat sausage, served sliced as a festive cold starter.
-    description_ru: Традиционная колбаса из конины — праздничная холодная закуска.
+    name_en: "Kazy"
+    name_ru: "Казы"
+    description_en: "Traditional horse-meat sausage, served sliced as a festive cold starter."
+    description_ru: "Традиционная колбаса из конины — праздничная холодная закуска."
