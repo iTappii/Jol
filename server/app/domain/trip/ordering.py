@@ -131,6 +131,9 @@ def solve_exact(
     return best
 
 
+EXACT_CROSSCHECK_MAX = 8
+
+
 def solve_ortools(
     nodes: list[Node],
     travel: TravelFn,
@@ -185,7 +188,14 @@ def solve_ortools(
         routing.AddDisjunction([idx], nodes[i].penalty)
 
     params = pywrapcp.DefaultRoutingSearchParameters()
-    params.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    # insertion handles optional nodes (disjunctions) far better than PATH_CHEAPEST_ARC, which
+    # happily drops mandatory stops; guided local search then polishes within the time limit
+    params.first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy.PARALLEL_CHEAPEST_INSERTION
+    )
+    params.local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
+    )
     params.time_limit.seconds = time_limit_s
     solved = routing.SolveWithParameters(params)
     if solved is None:
@@ -222,6 +232,10 @@ def solve_day(
         return Solution()
     if backend in ("auto", "ortools"):
         sol = solve_ortools(nodes, travel, start_min, end_min, ignore_return=ignore_return)
-        if sol is not None:
+        if sol is not None and (backend == "ortools" or len(nodes) > EXACT_CROSSCHECK_MAX):
             return sol
+        if sol is not None:
+            # small day: the exact search is cheap, so never accept anything worse than it
+            exact = solve_exact(nodes, travel, start_min, end_min, ignore_return=ignore_return)
+            return sol if sol.cost <= exact.cost else exact
     return solve_exact(nodes, travel, start_min, end_min, ignore_return=ignore_return)
