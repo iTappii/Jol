@@ -41,6 +41,8 @@ TEMPLATES = {
         "meal_lunch": "Lunch close to your other stops.",
         "meal_dinner": "Dinner close to your other stops.",
         "popular": "A popular place that fits your budget.",
+        "manual": "You chose this place.",
+        "segment": "Picked to match the budget level you chose for this day.",
     },
     "ru": {
         "wish": "Вы хотели сюда попасть.",
@@ -55,6 +57,8 @@ TEMPLATES = {
         "meal_lunch": "Обед рядом с остальными точками дня.",
         "meal_dinner": "Ужин рядом с остальными точками дня.",
         "popular": "Популярное место, подходящее под ваш бюджет.",
+        "manual": "Вы выбрали это место.",
+        "segment": "Подобрано под уровень бюджета, который вы выбрали для этого дня.",
     },
 }
 
@@ -118,6 +122,7 @@ UNPLACED = {
         "no_place_for_dish": "We do not have a place serving this dish yet.",
         "no_meal_slot": "No free lunch or dinner slot at a place that serves it.",
         "not_available": "This place is not available.",
+        "removed": "You took it out of the plan.",
     },
     "ru": {
         "trip_too_short": (
@@ -130,6 +135,7 @@ UNPLACED = {
         "no_place_for_dish": "Пока нет места, где подают это блюдо.",
         "no_meal_slot": "Нет свободного обеда или ужина там, где его подают.",
         "not_available": "Это место недоступно.",
+        "removed": "Вы убрали это из плана.",
     },
 }
 
@@ -171,3 +177,41 @@ def warning_text(code: str, params: dict, lang: str) -> str:
         return template.format(**data)
     except (KeyError, ValueError):
         return template
+
+
+#: Why an edit was refused (HTTP 422), in the trip language. Codes are stable: the app keys on them.
+EDIT_ERRORS = {
+    "en": {
+        "does_not_fit": "That does not fit into the day. Pick another day or another way to get "
+        "there.",
+        "duplicate": "This place is already in your plan.",
+        "no_meal_slot": "This day already has its lunch and dinner.",
+        "day_trip_not_addable": "Day trips cannot be added to a day; they take a whole day.",
+        "excursion_locked": "The day trip itself cannot be moved or replaced here.",
+        "kind_mismatch": "A restaurant can only be replaced by a restaurant, and a sight by a "
+        "sight.",
+        "item_done": "This stop is already marked as visited or skipped.",
+        "not_found": "That stop or day is no longer in your plan.",
+        "bad_request": "This change is not allowed.",
+        "version_conflict": "The plan was changed on another device. Your change was not applied.",
+    },
+    "ru": {
+        "does_not_fit": "Это не помещается в день. Выберите другой день или другой способ "
+        "добраться.",
+        "duplicate": "Это место уже есть в вашем плане.",
+        "no_meal_slot": "В этом дне уже есть обед и ужин.",
+        "day_trip_not_addable": "Поездки на целый день нельзя добавить в обычный день.",
+        "excursion_locked": "Саму поездку на день здесь нельзя перенести или заменить.",
+        "kind_mismatch": "Ресторан можно заменить только рестораном, а достопримечательность — "
+        "достопримечательностью.",
+        "item_done": "Эта точка уже отмечена как посещённая или пропущенная.",
+        "not_found": "Этой точки или дня больше нет в плане.",
+        "bad_request": "Такое изменение недопустимо.",
+        "version_conflict": "План изменили на другом устройстве. Ваша правка не применена.",
+    },
+}
+
+
+def edit_error_text(code: str, lang: str) -> str:
+    table = EDIT_ERRORS.get(lang, EDIT_ERRORS["en"])
+    return table.get(code, table["bad_request"])

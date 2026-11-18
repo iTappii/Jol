@@ -10,23 +10,42 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user, optional_user
 from app.api.schemas import Problem
-from app.api.schemas_trip import TripDetail, TripList, TripListItem, TripRequest
+from app.api.schemas_trip import (
+    EditBatch,
+    EditProblem,
+    ReplacementList,
+    ReplacementOut,
+    TripDetail,
+    TripList,
+    TripListItem,
+    TripRequest,
+)
+from app.api.serializers import now_almaty, place_summary
 from app.api.trip_serializers import trip_detail
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.ratelimit import check_rate
 from app.core.tokens import hash_token
 from app.domain.trip.config import RouteConfig, get_route_config
-from app.models import DayPlan, PlanItem, Trip, User
+from app.domain.trip.explain import edit_error_text
+from app.models import DayPlan, Place, PlanItem, Trip, User
 from app.services.geocode import Geocoder, Nominatim
 from app.services.open_meteo import OpenMeteo, WeatherProvider
 from app.services.osrm import OsrmMetrics
+from app.services.plan_edit import (
+    EditDeps,
+    EditRejected,
+    VersionConflict,
+    apply_edits,
+    replacements_for,
+)
 from app.services.trips import GenerationDeps, TripInputError, create_trip, load_trip
 
 router = APIRouter(tags=["trips"])
@@ -58,10 +77,23 @@ def get_generation_deps(
 ) -> GenerationDeps:
     # a fresh OsrmMetrics per request: it caches matrices of one trip and must not be shared
     metrics = (
-        OsrmMetrics(settings.osrm_url, cfg.travel.detour_factor, settings.osrm_timeout_s)
+        OsrmMetrics(settings.osrm_url, cfg.travel.detour_factor, settings.osrm_timeout_s,
+                    foot_url=settings.osrm_foot_url or None)
         if settings.osrm_url else None
     )
     return GenerationDeps(settings, cfg, weather, geocoder, metrics)
+
+
+def get_edit_deps(
+    settings: Settings = Depends(get_settings),
+    cfg: RouteConfig = Depends(get_route_config),
+) -> EditDeps:
+    metrics = (
+        OsrmMetrics(settings.osrm_url, cfg.travel.detour_factor, settings.osrm_timeout_s,
+                    foot_url=settings.osrm_foot_url or None)
+        if settings.osrm_url else None
+    )
+    return EditDeps(settings, cfg, metrics)
 
 
 # --- access ---------------------------------------------------------------------------------------
@@ -183,3 +215,71 @@ def delete_trip(
     db.delete(_get_trip(db, trip_id, user, _trip_token(request)))
     db.commit()
     return Response(status_code=204)
+
+
+# --- phase 3: editing the plan ------------------------------------------------------------
+
+
+def _problem(status: int, code: str, lang) -> JSONResponse:  # noqa: ANN001
+    return JSONResponse(
+        status_code=status, content={"code": code, "detail": edit_error_text(code, lang.value)}
+    )
+
+
+@router.post("/trips/{trip_id}/edits", name="editPlan", response_model=TripDetail,
+             responses={404: {"model": Problem}, 409: {"model": EditProblem},
+                        422: {"model": EditProblem}})
+def edit_plan(
+    trip_id: str,
+    body: EditBatch,
+    request: Request,
+    db: Session = Depends(get_session),
+    user: User | None = Depends(optional_user),
+    deps: EditDeps = Depends(get_edit_deps),
+):
+    """Edits to the plan: replace, remove, add, move between days, change the day's budget
+    segment or the way of getting between points, rebuild a day, mark points visited / skipped.
+
+    The answer is the whole trip. 409 `version_conflict`: a day was changed after the version the
+    app edited. 422: the change is not allowed or does not fit (`code` says why). Sending the same
+    `client_id` again is safe."""
+    trip = _get_trip(db, trip_id, user, _trip_token(request))
+    try:
+        updated = apply_edits(db, trip, body, deps)
+    except VersionConflict:
+        return _problem(409, "version_conflict", trip.language)
+    except EditRejected as exc:
+        return _problem(422, exc.code, trip.language)
+    return trip_detail(db, updated)
+
+
+@router.get("/trips/{trip_id}/items/{item_id}/replacements", name="getReplacements",
+            response_model=ReplacementList,
+            responses={404: {"model": Problem}, 422: {"model": EditProblem}})
+def get_replacements(
+    trip_id: str,
+    item_id: int,
+    request: Request,
+    db: Session = Depends(get_session),
+    user: User | None = Depends(optional_user),
+    deps: EditDeps = Depends(get_edit_deps),
+):
+    """Up to three places that could take this stop's slot: the same kind, close by, open, and
+    the day still works with them."""
+    trip = _get_trip(db, trip_id, user, _trip_token(request))
+    try:
+        found = replacements_for(db, trip, item_id, deps)
+    except EditRejected as exc:
+        return _problem(422 if exc.code != "not_found" else 404, exc.code, trip.language)
+    places = {
+        p.id: p for p in db.scalars(select(Place).where(Place.id.in_([r.place_id for r in found])))
+    } if found else {}
+    now = now_almaty()
+    return ReplacementList(items=[
+        ReplacementOut(
+            place=place_summary(places[r.place_id], trip.language, now), cost_kzt=r.cost_kzt,
+            cost_delta_kzt=r.cost_delta_kzt, distance_m=r.distance_m,
+            same_category=r.same_category,
+        )
+        for r in found if r.place_id in places
+    ])
