@@ -160,7 +160,8 @@ def _trip_funnel(args: argparse.Namespace) -> None:
     print(f"{'day':<12}{'generated':>10}{'saved':>7}{'saved %':>9}{'p50 ms':>8}{'p95 ms':>8}")
     for day, generated, saved, p50, p95 in rows:
         pct = 100 * saved / generated if generated else 0
-        print(f"{day!s:<12}{generated:>10}{saved:>7}{pct:>8.0f}%{(p50 or 0):>8.0f}{(p95 or 0):>8.0f}")
+        print(f"{day!s:<12}{generated:>10}{saved:>7}{pct:>8.0f}%"
+              f"{(p50 or 0):>8.0f}{(p95 or 0):>8.0f}")
     if not rows:
         print("no trips yet")
     print("\ntarget (SSOT §11): saved >= 40% of shown routes; generation about a minute at most")
