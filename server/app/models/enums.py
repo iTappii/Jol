@@ -92,7 +92,7 @@ CATEGORY_WEATHER: dict[PlaceCategory, WeatherType] = {
 FOOD_CATEGORIES = {PlaceCategory.restaurant, PlaceCategory.cafe, PlaceCategory.bar}
 
 
-# --- phase 2: trips and sign-in -----------------------------------------------------------------
+# --- phase 2: trips and sign-in ------------------------------------------------------------------
 
 
 class Pace(StrEnum):
@@ -166,3 +166,25 @@ class AuthProvider(StrEnum):
     apple = "apple"
     google = "google"
     email = "email"
+
+
+# --- phase 4: weather and adapting the plan ------------------------------------------------------
+
+
+class SnapshotKind(StrEnum):
+    current = "current"
+    hourly = "hourly"
+    daily = "daily"
+
+
+class ProposalKind(StrEnum):
+    swap_days = "swap_days"  # "В воскресенье дождь — поменять дни"
+    indoor_alternative = "indoor_alternative"  # rain now, next point is outdoor
+    remove_excursion = "remove_excursion"  # storm on a mountain trip: take it out of the plan
+
+
+class ProposalStatus(StrEnum):
+    proposed = "proposed"
+    accepted = "accepted"
+    declined = "declined"
+    expired = "expired"  # nobody answered in time, or the plan changed under it

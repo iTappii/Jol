@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.schemas_trip import EditBatch
 from app.core.config import Settings
+from app.domain.trip.adapt import day_score, view_of_planned
 from app.domain.trip.budget import nights_of, stay_for_night
 from app.domain.trip.config import RouteConfig
 from app.domain.trip.dayedit import (
@@ -46,6 +47,7 @@ from app.domain.trip.types import (
     StayInfo,
     TripInput,
 )
+from app.domain.trip.weather import day_weather_from_dict
 from app.models import DayPlan, Place, PlanEdit, PlanItem, Trip
 from app.models.enums import (
     BudgetSegment,
@@ -91,6 +93,9 @@ def _weather(d: DayPlan) -> DayWeather:
     )
 
 
+day_weather = _weather  # public name for the weather proposals
+
+
 def day_states(trip: Trip) -> dict[int, DayState]:
     """Every day of the trip as a `DayState`, keyed by the day's row id."""
     out: dict[int, DayState] = {}
@@ -111,6 +116,7 @@ def day_states(trip: Trip) -> dict[int, DayState]:
             is_excursion=d.is_excursion, overnight=d.overnight, prev_overnight=prev_overnight,
             items=items, day_mode=Mode(d.day_mode.value) if d.day_mode else None,
             leg_modes={k: Mode(v) for k, v in (d.leg_modes or {}).items()},
+            cell_weather={k: day_weather_from_dict(v) for k, v in (d.cell_weather or {}).items()},
         )
         prev_overnight = d.overnight
     return out
@@ -194,7 +200,7 @@ def apply_edits(db: Session, trip: Trip, batch: EditBatch, deps: EditDeps) -> Tr
     except EditError as exc:  # nothing has been written yet
         raise EditRejected(exc.code) from exc
 
-    _store(trip, days, planned, deps.cfg)
+    _store(trip, days, planned, deps.cfg, by_id)
     _sync_wishes(trip, by_id)
     _refresh_budget_warnings(trip, deps.cfg)
     db.add(PlanEdit(trip_id=trip.id, client_id=batch.client_id))
@@ -278,7 +284,8 @@ def _stay_infos(trip: Trip) -> list[StayInfo]:
 
 
 def _store(
-    trip: Trip, days: dict[int, DayState], planned: dict[int, PlannedDay], cfg: RouteConfig
+    trip: Trip, days: dict[int, DayState], planned: dict[int, PlannedDay], cfg: RouteConfig,
+    by_id: dict[int, PlaceInfo],
 ) -> None:
     now = datetime.now(UTC)
     rows = {d.id: d for d in trip.day_plans}
@@ -312,6 +319,8 @@ def _store(
         row.day_mode = TravelMode(state.day_mode.value) if state.day_mode else None
         row.leg_modes = {k: m.value for k, m in state.leg_modes.items()}
         row.version += 1
+        # the weather reference of a re-planned day is its plan today (phase 4)
+        row.weather_score = day_score(cfg, view_of_planned(plan, by_id))
 
         ordered: list[PlanItem] = []
         for pos, it in enumerate(plan.items):
@@ -319,6 +328,8 @@ def _store(
             item = items_by_id.get(kept.item_id) if kept and kept.item_id is not None else None
             if item is None:
                 item = PlanItem(place_id=it.place_id)
+            # a replaced point keeps its row (and id) but is another place now
+            item.place_id = it.place_id
             item.position = pos
             item.kind, item.meal = ItemKind(it.kind), it.meal
             item.start_minute, item.duration_min, item.cost_kzt = (

@@ -192,6 +192,15 @@ class DayPlan(TimestampMixin, Base):
     day_mode: Mapped[TravelMode | None] = mapped_column(str_enum(TravelMode))
     leg_modes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
 
+    # Phase 4. `weather` is the city's; `cell_weather` the other cells' (mountains, other towns)
+    # as {cell key: weather}. `weather_score` is the mean Weather score of the day's points when
+    # the plan was last made or answered; the forecast is compared with it.
+    cell_weather: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default="{}"
+    )
+    weather_score: Mapped[float | None] = mapped_column(Float)
+    weather_checked_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
     trip: Mapped[Trip] = relationship(back_populates="day_plans")
     items: Mapped[list["PlanItem"]] = relationship(
         back_populates="day", cascade="all, delete-orphan", order_by="PlanItem.position"

@@ -37,7 +37,7 @@ from app.domain.trip.config import RouteConfig, get_route_config
 from app.domain.trip.explain import edit_error_text
 from app.models import DayPlan, Place, PlanItem, Trip, User
 from app.services.geocode import Geocoder, Nominatim
-from app.services.open_meteo import OpenMeteo, WeatherProvider
+from app.services.open_meteo import WeatherProvider, build_weather_provider
 from app.services.osrm import OsrmMetrics
 from app.services.plan_edit import (
     EditDeps,
@@ -62,7 +62,7 @@ class ClaimRequest(BaseModel):
 
 def get_weather(settings: Settings = Depends(get_settings),
                 cfg: RouteConfig = Depends(get_route_config)) -> WeatherProvider:
-    return OpenMeteo(settings, cfg)
+    return build_weather_provider(settings, cfg)
 
 
 def get_geocoder(settings: Settings = Depends(get_settings)) -> Geocoder:

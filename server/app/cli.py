@@ -87,6 +87,19 @@ def _register_phase_commands(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--days", type=int, default=14)
     p.set_defaults(func=_trip_funnel)
 
+    # Phase 4: weather
+    p = sub.add_parser("weather-refresh", help="fetch forecasts now (all cells) and save them")
+    p.add_argument("kind", choices=["current", "hourly", "daily"])
+    p.set_defaults(func=_weather_refresh)
+
+    p = sub.add_parser("weather-evaluate",
+                       help="run the 21:00 job now: forecasts into trips, proposals, push")
+    p.set_defaults(func=_weather_evaluate)
+
+    p = sub.add_parser("proposal-stats", help="how many weather proposals were accepted")
+    p.add_argument("--days", type=int, default=30)
+    p.set_defaults(func=_proposal_stats)
+
 
 def _seed_dishes() -> None:
     from app.core.db import SessionLocal
@@ -177,6 +190,75 @@ def _trip_funnel(args: argparse.Namespace) -> None:
     for day, count, trips in marks:
         print(f"{day!s:<12}{count:>15}{trips:>7}")
     print("\ntarget (SSOT §11): saved >= 40% of shown routes; generation about a minute at most")
+
+
+def _weather_refresh(args: argparse.Namespace) -> None:
+    import logging
+
+    from app.services import weather_jobs
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if args.kind == "current":
+        print(f"new 'indoor instead' suggestions: {weather_jobs.run_current()}")
+    elif args.kind == "hourly":
+        print("ok" if weather_jobs.run_hourly() else "provider failed for some cells")
+    else:
+        from app.core.config import get_settings
+        from app.core.db import SessionLocal
+        from app.domain.trip.config import get_route_config
+        from app.models.enums import SnapshotKind
+        from app.services import adapt, weather_store
+        from app.services.open_meteo import build_weather_provider
+
+        settings, cfg = get_settings(), get_route_config()
+        now = adapt.now_almaty()
+        with SessionLocal() as session:
+            ok = weather_store.refresh(session, build_weather_provider(settings, cfg), cfg,
+                                       SnapshotKind.daily, now.date(), now)
+        print("ok" if ok else "provider failed for some cells")
+
+
+def _weather_evaluate(_args: argparse.Namespace) -> None:
+    import logging
+
+    from app.services import weather_jobs
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    print(weather_jobs.run_daily())
+
+
+def _proposal_stats(args: argparse.Namespace) -> None:
+    """Share of weather proposals the tourists accepted (SSOT §11 / phase 4 target: >= 30%)."""
+    from sqlalchemy import text
+
+    from app.core.db import SessionLocal
+
+    sql = text("""
+        SELECT kind,
+               count(*) AS made,
+               count(*) FILTER (WHERE status = 'accepted') AS accepted,
+               count(*) FILTER (WHERE status = 'declined') AS declined,
+               count(*) FILTER (WHERE status = 'expired') AS expired,
+               count(*) FILTER (WHERE status = 'proposed') AS open
+        FROM plan_proposals
+        WHERE created_at > now() - make_interval(days => :days)
+        GROUP BY kind ORDER BY kind
+    """)
+    with SessionLocal() as session:
+        rows = session.execute(sql, {"days": args.days}).all()
+    print(f"{'kind':<22}{'made':>6}{'accepted':>10}{'declined':>10}{'expired':>9}{'open':>6}"
+          f"{'accepted %':>12}")
+    total = accepted = 0
+    for kind, made, acc, dec, exp, opn in rows:
+        answered = acc + dec + exp
+        pct = 100 * acc / answered if answered else 0
+        print(f"{kind:<22}{made:>6}{acc:>10}{dec:>10}{exp:>9}{opn:>6}{pct:>11.0f}%")
+        total, accepted = total + answered, accepted + acc
+    if not rows:
+        print("no proposals yet")
+    else:
+        print(f"\nall kinds: {100 * accepted / total if total else 0:.0f}% of answered proposals "
+              "accepted (an expired one counts as not accepted); target >= 30%")
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ from app.domain.trip.travel import RoadMetrics, Travel, haversine_km
 from app.domain.trip.types import (
     SEGMENTS,
     Alternative,
+    Condition,
     DayWeather,
     Leg,
     Mode,
@@ -38,6 +39,7 @@ from app.domain.trip.types import (
     Unplaced,
     Warning,
 )
+from app.domain.trip.weather import condition_at, place_weather_score
 
 MEALS = ("lunch", "dinner")
 
@@ -72,6 +74,9 @@ class _Day:
     end_min: int
     sights: list[_Pick] = field(default_factory=list)
     meals: list[_Pick] = field(default_factory=list)
+    #: Weather of the other cells (mountains, other towns) that day: cell key -> weather. A place
+    #: whose cell is missing here is judged by `weather`, the city's.
+    cell_weather: dict[str, DayWeather] = field(default_factory=dict)
     excursion: PlaceInfo | None = None
     overnight: bool = False
     # Day under way: the rest of the day starts where and when the last fixed point ended.
@@ -137,8 +142,10 @@ class _Planner:
         cfg: RouteConfig,
         metrics: RoadMetrics | None,
         solver: str,
+        cell_weather: dict[str, list[DayWeather]] | None = None,
     ) -> None:
         self.trip, self.cfg, self.solver = trip, cfg, solver
+        self.cell_weather_in = cell_weather or {}
         self.travel = Travel(cfg, trip.segment, trip.transport, metrics)
         self.by_id = {p.id: p for p in places}
         self.places = places
@@ -177,16 +184,27 @@ class _Planner:
                     stay_ref=stay.ref if stay else None,
                     start_min=d.start_minute,
                     end_min=d.end_minute,
+                    cell_weather={
+                        k: v[i] for k, v in self.cell_weather_in.items() if i < len(v)
+                    },
                 )
             )
         return days
 
     # -- scoring helpers -------------------------------------------------------------------------
 
+    def _place_weather(self, place: PlaceInfo, day: _Day) -> DayWeather:
+        """The weather that counts for this place: its own cell's, else the city's."""
+        return condition_at(place, day.weather, day.cell_weather, self.cfg)
+
+    def _weather_score(self, place: PlaceInfo, day: _Day) -> float:
+        return place_weather_score(self.cfg, self._place_weather(place, day).condition, place)
+
     def _score(self, place: PlaceInfo, day: _Day) -> float:
-        key = (place.id, day.weather.condition.value)
+        weather = self._place_weather(place, day)
+        key = (place.id, weather.condition.value)
         if key not in self._score_cache:
-            self._score_cache[key] = score(self.cfg, place, self.trip, day.weather)
+            self._score_cache[key] = score(self.cfg, place, self.trip, weather)
         return self._score_cache[key]
 
     def _proximity(self, place: PlaceInfo, day: _Day, weight: float, radius: float) -> float:
@@ -251,6 +269,7 @@ class _Planner:
         ex = self.cfg.day.excursion
         best: tuple[float, int] | None = None
         closed_everywhere = True
+        storm_blocked = False
         for day in self.days[1:-1]:
             if day.is_excursion or day.sights:
                 continue
@@ -263,12 +282,21 @@ class _Planner:
             ):
                 continue
             closed_everywhere = False
+            if self._place_weather(place, day).condition is Condition.storm:
+                storm_blocked = True  # SSOT §5: a mountain trip is not put on a storm day
+                continue
             key = (self._score(place, day), -day.index)
             if best is None or key > (best[0], -best[1]):
                 best = (key[0], day.index)
         if best is None:
             free = [d for d in self.days[1:-1] if not d.is_excursion and not d.sights]
-            reason = "closed" if free and closed_everywhere else "no_excursion_day"
+            if free and closed_everywhere:
+                reason = "closed"
+            elif storm_blocked:
+                reason = "bad_weather"
+                self.warnings.append(Warning("excursion_storm", {"place_id": place.id}))
+            else:
+                reason = "no_excursion_day"
             self.unplaced.append(Unplaced("place", place.id, reason))
             return
         day = self.days[best[1]]
@@ -405,6 +433,8 @@ class _Planner:
                 for p in candidates:
                     if p.id in self.used or not self._sight_windows(p, day):
                         continue
+                    if self._weather_score(p, day) < c.fill_min_weather:
+                        continue  # no hard weather for a filler, even on a short day
                     if anchors and min(_km(p.point, a) for a in anchors) > reach:
                         continue
                     s = self._score(p, day) + self._proximity(p, day, c.proximity_bonus, radius)
@@ -428,7 +458,7 @@ class _Planner:
         styles = matched_styles(self.cfg, place, self.trip.styles)
         if styles:
             return Reason("interest", {"style": styles[0]})
-        cond = day.weather.condition.value
+        cond = self._place_weather(place, day).condition.value
         if cond == "clear" and place.weather_type == "outdoor":
             return Reason("weather_clear")
         if place.weather_type == "indoor" and cond in ("rain", "storm"):
@@ -650,6 +680,7 @@ class _Planner:
             is_excursion=day.is_excursion,
             overnight=day.overnight,
             items=items,
+            cell_weather=dict(day.cell_weather),
             depart_leg=depart,
         )
         planned.entry_kzt = sum(i.cost_kzt for i in items if i.kind == "sight")
@@ -772,9 +803,14 @@ def generate_plan(
     *,
     metrics: RoadMetrics | None = None,
     solver: str = "auto",
+    cell_weather: dict[str, list[DayWeather]] | None = None,
 ) -> PlanResult:
+    """`weather` is the city's, one per day. `cell_weather` (cell key -> one per day) is the
+    weather of the other cells; places in a cell not listed are judged by the city's."""
     if len(weather) != trip.days:
         raise ValueError("need one DayWeather per day")
+    if any(len(v) != trip.days for v in (cell_weather or {}).values()):
+        raise ValueError("need one DayWeather per day in every cell")
     if trip.segment not in SEGMENTS or trip.pace not in cfg.day.pace:
         raise ValueError("unknown segment or pace")
-    return _Planner(trip, places, weather, cfg, metrics, solver).run()
+    return _Planner(trip, places, weather, cfg, metrics, solver, cell_weather).run()
