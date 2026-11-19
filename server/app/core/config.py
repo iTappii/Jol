@@ -90,6 +90,18 @@ class Settings(BaseSettings):
     valhalla_timeout_s: float = 8.0
     rate_limit_directions_per_minute: int = 60
 
+    # --- phase 4: weather and push ---------------------------------------------------------------
+    # Staging / demo only: a YAML file with forecasts to use instead of the real ones, e.g. "the
+    # day after tomorrow is a storm". Ignored when ENVIRONMENT=production.
+    weather_override_file: str = ""
+    # APNs provider token: the .p8 key (PEM text, "\n" allowed), its key id and the team id. Empty
+    # = pushes are only logged.
+    apns_key: str = ""
+    apns_key_id: str = ""
+    apns_team_id: str = ""
+    apns_topic: str = "kz.jol.app"  # the app's bundle id
+    apns_sandbox: bool = False  # true for builds installed from Xcode
+
     @model_validator(mode="after")
     def _secret_must_be_set(self) -> "Settings":
         if self.environment not in ("local", "test") and self.secret_key == DEFAULT_SECRET:

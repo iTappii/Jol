@@ -2,7 +2,7 @@
 touches the database."""
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 from app.domain.hours import WeeklySchedule
@@ -53,6 +53,7 @@ class PlaceInfo:
     rating: float | None
     is_day_trip: bool
     dish_ids: frozenset[int] = frozenset()
+    altitude_m: int | None = None
 
     @property
     def is_food(self) -> bool:
@@ -68,6 +69,17 @@ class DayWeather:
     precip_prob: float | None = None
     wind_ms: float | None = None
     code: int | None = None
+
+
+@dataclass(frozen=True)
+class HourWeather:
+    """One hour of the hourly forecast (or the current weather). `at` is local Almaty time."""
+
+    at: datetime
+    condition: Condition
+    temp: float | None = None
+    precip_prob: float | None = None
+    wind_ms: float | None = None
 
 
 @dataclass(frozen=True)
@@ -148,6 +160,8 @@ class PlannedDay:
     is_excursion: bool
     overnight: bool
     items: list[PlannedItem] = field(default_factory=list)
+    #: Weather of the other cells that day (mountains, other towns); see `weather.place_cell`.
+    cell_weather: dict[str, DayWeather] = field(default_factory=dict)
     depart_leg: Leg | None = None
     entry_kzt: int = 0
     food_kzt: int = 0

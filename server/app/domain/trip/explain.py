@@ -123,6 +123,7 @@ UNPLACED = {
         "no_meal_slot": "No free lunch or dinner slot at a place that serves it.",
         "not_available": "This place is not available.",
         "removed": "You took it out of the plan.",
+        "bad_weather": "A storm is forecast on every day this trip could take.",
     },
     "ru": {
         "trip_too_short": (
@@ -136,6 +137,7 @@ UNPLACED = {
         "no_meal_slot": "Нет свободного обеда или ужина там, где его подают.",
         "not_available": "Это место недоступно.",
         "removed": "Вы убрали это из плана.",
+        "bad_weather": "На все дни, когда эта поездка подошла бы, обещают шторм.",
     },
 }
 
@@ -148,6 +150,8 @@ WARNINGS = {
         "stay_not_found": "We could not find your address; the plan starts from the city centre.",
         "lodging_exceeds_budget": "Lodging costs more than your budget; the plan uses Economy.",
         "links_not_supported": "Booking links are not read yet; please type the address.",
+        "excursion_storm": "A storm is forecast for the mountain trip on day {day_no}. We "
+        "suggest taking it out of the plan.",
     },
     "ru": {
         "day_over_budget": "День {day_no}: около {spend} ₸ при бюджете {budget} ₸.",
@@ -157,6 +161,8 @@ WARNINGS = {
         "stay_not_found": "Не нашли ваш адрес; план строится от центра города.",
         "lodging_exceeds_budget": "Жильё стоит дороже бюджета; в плане сегмент «Эконом».",
         "links_not_supported": "Ссылки на бронирование пока не читаем; введите адрес.",
+        "excursion_storm": "На день {day_no} обещают шторм в горах, где запланирована поездка. "
+        "Предлагаем убрать её из плана.",
     },
 }
 
@@ -194,6 +200,9 @@ EDIT_ERRORS = {
         "not_found": "That stop or day is no longer in your plan.",
         "bad_request": "This change is not allowed.",
         "version_conflict": "The plan was changed on another device. Your change was not applied.",
+        "swap_not_allowed": "A day that follows a night away cannot be swapped.",
+        "proposal_stale": "The plan has changed since this suggestion was made.",
+        "proposal_gone": "This suggestion is no longer available.",
     },
     "ru": {
         "does_not_fit": "Это не помещается в день. Выберите другой день или другой способ "
@@ -208,6 +217,9 @@ EDIT_ERRORS = {
         "not_found": "Этой точки или дня больше нет в плане.",
         "bad_request": "Такое изменение недопустимо.",
         "version_conflict": "План изменили на другом устройстве. Ваша правка не применена.",
+        "swap_not_allowed": "День после ночёвки в другом месте поменять нельзя.",
+        "proposal_stale": "План изменился с тех пор, как мы сделали это предложение.",
+        "proposal_gone": "Это предложение больше недоступно.",
     },
 }
 

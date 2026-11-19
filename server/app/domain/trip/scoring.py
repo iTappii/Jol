@@ -7,7 +7,7 @@ Every component is 0..1; the weights come from data/route_config.yaml.
 
 from app.domain.trip.config import RouteConfig
 from app.domain.trip.types import SEGMENTS, DayWeather, PlaceInfo, TripInput
-from app.domain.trip.weather import weather_score
+from app.domain.trip.weather import place_weather_score
 
 
 def place_style_tags(cfg: RouteConfig, place: PlaceInfo) -> set[str]:
@@ -59,7 +59,7 @@ def score(
         w = sc.quiet_weights
     return (
         w.interest * interest(cfg, place, trip.styles)
-        + w.weather * weather_score(cfg, weather.condition, place.weather_type)
+        + w.weather * place_weather_score(cfg, weather.condition, place)
         + w.budget * budget_fit(cfg, place, segment or trip.segment)
         + w.rating * rating_fit(cfg, place)
         + w.crowd * sc.crowd_constant

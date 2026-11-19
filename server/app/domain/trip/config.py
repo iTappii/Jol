@@ -94,6 +94,7 @@ class DayConfig(_Strict):
     drop_penalty_sight: int
     drop_penalty_meal: int
     fill_min_score: float
+    fill_min_weather: float
     fill_radius_km: float
     food_radius_km: float
     food_fallback_radius_km: float
@@ -153,6 +154,29 @@ class Directions(_Strict):
     path_max_points: int
 
 
+class Cells(_Strict):
+    grid_deg: float
+    altitude_band_m: int
+    default_altitude_m: int
+
+
+class Adapt(_Strict):
+    swap_drop: float
+    swap_min_gain: float
+    storm_lookahead_days: int
+    rain_now_minutes: int
+    rain_candidates: int
+    banner_ttl_min: int
+    proposal_ttl_hours: int
+    mountain_altitude_m: int
+    safety_wind_ms: float
+    safety_cold_c: float
+    best_time_days: int
+    day_hours: tuple[int, int]
+    heat_morning: tuple[int, int]
+    heat_evening: tuple[int, int]
+
+
 class RouteConfig(_Strict):
     scoring: Scoring
     style_tags: dict[str, list[str]]
@@ -166,11 +190,18 @@ class RouteConfig(_Strict):
     alternatives: Alternatives
     editing: Editing
     directions: Directions
+    cells: Cells
+    place_weather_overrides: dict[str, dict[str, float]]
+    adapt: Adapt
 
     @model_validator(mode="after")
     def _complete(self) -> "RouteConfig":
         if set(self.climate) != set(range(1, 13)):
             raise ValueError("climate needs all 12 months")
+        conditions = set(self.weather_scores)
+        for tag, table in self.place_weather_overrides.items():
+            if set(table) != conditions:
+                raise ValueError(f"place_weather_overrides[{tag}] needs {sorted(conditions)}")
         for segment in ("economy", "mid", "premium"):
             for name, table in (
                 ("mode_rules", self.travel.mode_rules),

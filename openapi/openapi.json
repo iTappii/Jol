@@ -1,6 +1,17 @@
 {
   "components": {
     "schemas": {
+      "AcceptProposal": {
+        "properties": {
+          "alternative_place_id": {
+            "description": "indoor_alternative: which of the offered places; omit for the first",
+            "title": "Alternative Place Id",
+            "type": "integer"
+          }
+        },
+        "title": "AcceptProposal",
+        "type": "object"
+      },
       "AlternativeOut": {
         "properties": {
           "cost_kzt": {
@@ -124,6 +135,102 @@
           "user"
         ],
         "title": "AuthSession",
+        "type": "object"
+      },
+      "BestDayOut": {
+        "properties": {
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "day_index": {
+            "description": "Day of the trip, when the date is one",
+            "title": "Day Index",
+            "type": "integer"
+          },
+          "score": {
+            "description": "Weather score of the place that day, 0..1",
+            "title": "Score",
+            "type": "number"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/SafetyWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "condition",
+          "score"
+        ],
+        "title": "BestDayOut",
+        "type": "object"
+      },
+      "BestHoursOut": {
+        "properties": {
+          "end_minute": {
+            "title": "End Minute",
+            "type": "integer"
+          },
+          "source": {
+            "description": "hourly: from the hourly forecast | estimate: from the day",
+            "title": "Source",
+            "type": "string"
+          },
+          "start_minute": {
+            "description": "Minutes from midnight, Asia/Almaty",
+            "title": "Start Minute",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_minute",
+          "end_minute",
+          "source"
+        ],
+        "title": "BestHoursOut",
+        "type": "object"
+      },
+      "BestTimeOut": {
+        "description": "\"Лучшее время для визита\", the weather part: the best day and the best hours of it. Crowds\njoin in phase 5.",
+        "properties": {
+          "best_day": {
+            "$ref": "#/components/schemas/BestDayOut"
+          },
+          "days": {
+            "description": "Every day it is open",
+            "items": {
+              "$ref": "#/components/schemas/BestDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "forecast": {
+            "description": "False when no forecast is available yet",
+            "title": "Forecast",
+            "type": "boolean"
+          },
+          "from_trip": {
+            "description": "True: the days are the trip's; false: the next week",
+            "title": "From Trip",
+            "type": "boolean"
+          },
+          "hours": {
+            "$ref": "#/components/schemas/BestHoursOut"
+          }
+        },
+        "required": [
+          "from_trip",
+          "forecast"
+        ],
+        "title": "BestTimeOut",
         "type": "object"
       },
       "BudgetInput": {
@@ -644,6 +751,7 @@
           "add",
           "replace",
           "move",
+          "swap_days",
           "set_status",
           "set_leg_mode",
           "set_day_mode",
@@ -1338,6 +1446,172 @@
         "title": "ProfileUpdate",
         "type": "object"
       },
+      "ProposalDay": {
+        "properties": {
+          "condition": {
+            "description": "clear | cloudy | rain | heat | frost | storm",
+            "title": "Condition",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "day_id": {
+            "title": "Day Id",
+            "type": "integer"
+          },
+          "index": {
+            "description": "0-based; day 1 of the trip is 0",
+            "title": "Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day_id",
+          "index",
+          "condition"
+        ],
+        "title": "ProposalDay",
+        "type": "object"
+      },
+      "ProposalKind": {
+        "enum": [
+          "swap_days",
+          "indoor_alternative",
+          "remove_excursion"
+        ],
+        "title": "ProposalKind",
+        "type": "string"
+      },
+      "ProposalList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProposalList",
+        "type": "object"
+      },
+      "ProposalOut": {
+        "description": "A change the weather suggests. The plan is not touched until it is accepted.",
+        "properties": {
+          "alternatives": {
+            "description": "indoor_alternative: up to 3 indoor places, best first",
+            "items": {
+              "$ref": "#/components/schemas/PlaceSummary"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "condition": {
+            "description": "The weather behind it",
+            "title": "Condition",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "day": {
+            "$ref": "#/components/schemas/ProposalDay"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "item_id": {
+            "description": "The plan item it is about, when it is about one",
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProposalKind"
+          },
+          "other_day": {
+            "$ref": "#/components/schemas/ProposalDay"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceSummary"
+          },
+          "score_after": {
+            "description": "swap_days: ...and after the swap",
+            "title": "Score After",
+            "type": "number"
+          },
+          "score_now": {
+            "description": "swap_days: Weather score of the day now",
+            "title": "Score Now",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "temp_c": {
+            "title": "Temp C",
+            "type": "number"
+          },
+          "title": {
+            "description": "In the trip language",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "title",
+          "body",
+          "created_at",
+          "condition"
+        ],
+        "title": "ProposalOut",
+        "type": "object"
+      },
+      "ProposalStatus": {
+        "enum": [
+          "proposed",
+          "accepted",
+          "declined",
+          "expired"
+        ],
+        "title": "ProposalStatus",
+        "type": "string"
+      },
+      "PushTokenIn": {
+        "properties": {
+          "token": {
+            "description": "APNs device token, hex",
+            "maxLength": 255,
+            "minLength": 16,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "PushTokenIn",
+        "type": "object"
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -1400,6 +1674,25 @@
           "same_category"
         ],
         "title": "ReplacementOut",
+        "type": "object"
+      },
+      "SafetyWarning": {
+        "properties": {
+          "code": {
+            "description": "storm | wind | cold | wet",
+            "title": "Code",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "SafetyWarning",
         "type": "object"
       },
       "StayInput": {
@@ -2826,6 +3119,83 @@
         ]
       }
     },
+    "/v1/me/push-token": {
+      "delete": {
+        "operationId": "clearPushToken",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clearpushtoken",
+        "tags": [
+          "weather"
+        ]
+      },
+      "put": {
+        "description": "The app registers its APNs token after the tourist allows notifications. A token that\nmoves to another account (same phone, new sign-in) leaves the old one.",
+        "operationId": "setPushToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Setpushtoken",
+        "tags": [
+          "weather"
+        ]
+      }
+    },
     "/v1/places": {
       "get": {
         "description": "Published places for the map and lists. Filters match the Explore screen.",
@@ -3099,6 +3469,84 @@
         "summary": "Getplace",
         "tags": [
           "places"
+        ]
+      }
+    },
+    "/v1/places/{place_id}/best-time": {
+      "get": {
+        "description": "The best day and the best hours to visit this place by the weather and its opening hours,\nwith mountain safety warnings (SSOT §5). Crowds join in phase 5.",
+        "operationId": "getBestTime",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "place_id",
+            "required": true,
+            "schema": {
+              "title": "Place Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Use this trip's days; omit for the next week",
+            "in": "query",
+            "name": "trip_id",
+            "required": false,
+            "schema": {
+              "description": "Use this trip's days; omit for the next week",
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Language of the warnings; a trip overrides",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BestTimeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Getbesttime",
+        "tags": [
+          "weather"
         ]
       }
     },
@@ -3520,6 +3968,210 @@
         "summary": "Getreplacements",
         "tags": [
           "trips"
+        ]
+      }
+    },
+    "/v1/trips/{trip_id}/proposals": {
+      "get": {
+        "description": "What the weather suggests for this trip right now: swap days, an indoor place instead of\nan outdoor one, take a mountain trip out of a storm. Only open suggestions are listed.",
+        "operationId": "listProposals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Listproposals",
+        "tags": [
+          "weather"
+        ]
+      }
+    },
+    "/v1/trips/{trip_id}/proposals/{proposal_id}/accept": {
+      "post": {
+        "description": "Applies the suggestion in one tap; the answer is the whole trip. 409 `proposal_stale`: the\nplan changed since (the suggestion is gone); 409 `proposal_gone`: it was answered or expired;\n422: it no longer fits. Accepting twice is safe.",
+        "operationId": "acceptProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptProposal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditProblem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditProblem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Acceptproposal",
+        "tags": [
+          "weather"
+        ]
+      }
+    },
+    "/v1/trips/{trip_id}/proposals/{proposal_id}/decline": {
+      "post": {
+        "description": "\"Not now\": the plan stays as it is and the same drop is not offered again.",
+        "operationId": "declineProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Declineproposal",
+        "tags": [
+          "weather"
         ]
       }
     }

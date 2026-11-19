@@ -31,6 +31,7 @@ struct PlaceDetailView: View {
                     if let detail, !detail.weeklyHours.isEmpty {
                         HoursSection(detail: detail, locale: app.profile.language.locale)
                     }
+                    if summary.weatherType != .indoor { BestTimeSection(placeID: summary.id) }
                     if let dishes = detail?.dishes, !dishes.isEmpty {
                         DishesSection(dishes: dishes)
                     }

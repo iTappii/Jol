@@ -6,6 +6,8 @@ import JoLStorage
 import Network
 import Observation
 import OSLog
+import UIKit
+@preconcurrency import UserNotifications
 
 /// Composition root shared by all screens through the SwiftUI environment.
 @MainActor
@@ -33,6 +35,21 @@ public final class AppModel {
     private var monitor: NWPathMonitor?
     /// Set by the app target once the Google SDK is configured (open item).
     public var googleProvider: (any GoogleIDTokenProvider)?
+
+    // Phase 4: what the weather suggests, and the evening push.
+    /// Open suggestions for the current trip (swap days, indoor instead of outdoor, storm).
+    public private(set) var proposals: [PlanProposal] = []
+    /// The suggestion shown in the sheet: opened from a card, a banner or a push.
+    public var presentedProposal: PlanProposal?
+    /// A screen asked for another tab (a tapped push opens the Trip tab).
+    public var requestedTab: AppTab?
+    public private(set) var notificationStatus: NotificationStatus = .unknown
+    /// The "why we ask" sheet shown once, right after the trip was saved.
+    public var showNotificationPrimer = false
+    private var shownProposalIDs: Set<String> = []
+    private var pendingProposalID: String?
+    private var deviceToken: String?
+    private static let primerKey = "notifications.primer.shown"
 
     private static let log = Logger(subsystem: "kz.jol", category: "trip")
     private static let lastTripKey = "trip.last"
@@ -89,8 +106,19 @@ public final class AppModel {
 
     // MARK: - Trip
 
-    /// Restores the account and the last trip when the app starts.
+    /// Restores the account and the last trip when the app starts, then looks at what the weather
+    /// suggests (a tapped push may be waiting to open its suggestion).
     public func restore() async {
+        await restoreTripAndAccount()
+        await refreshProposals()
+        await openPendingProposal()
+        await refreshNotificationStatus()
+        if notificationStatus == .authorized, account != nil {
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+    }
+
+    private func restoreTripAndAccount() async {
         account = await sessions.currentUser()
         guard trip == nil, let id = defaults.string(forKey: Self.lastTripKey) else { return }
         isRestoringTrip = true
@@ -247,8 +275,12 @@ public final class AppModel {
             await sessions.rememberTripToken(token, for: generated.id)
         }
         defaults.set(generated.id, forKey: Self.lastTripKey)
+        proposals = []
         adopt(generated)
-        if generated.saved { analytics.track(.routeSaved(method: "signed_in")) }
+        if generated.saved {
+            analytics.track(.routeSaved(method: "signed_in"))
+            Task { await offerNotificationsIfNeeded() }
+        }
         analytics.track(.routeShown(days: generated.daysCount, topRoute: generated.isTopRoute,
                                     unplaced: generated.unplaced.count))
         return generated
@@ -258,6 +290,7 @@ public final class AppModel {
     public func completeSignIn(_ session: AuthSession, method: String) async throws {
         await sessions.store(session)
         account = session.user
+        if let deviceToken { try? await api.setPushToken(deviceToken) }
         try await claimCurrentTrip(method: method)
     }
 
@@ -280,9 +313,11 @@ public final class AppModel {
         adopt(try await api.claimTrip(id: current.id, token: token))
         await sessions.forgetTripToken(for: current.id)
         analytics.track(.routeSaved(method: method))
+        Task { await offerNotificationsIfNeeded() }
     }
 
     public func signOut() async {
+        try? await api.clearPushToken()  // this phone should not get the account's pushes
         await sessions.signOut()
         account = nil
     }
@@ -307,7 +342,135 @@ public final class AppModel {
             cache.remove(key: Self.pendingKey(id))
         }
         pending = PendingEdits()
+        proposals = []
+        presentedProposal = nil
         trip = nil
+    }
+
+    // MARK: - Weather proposals (phase 4)
+
+    /// Asks the server what the weather suggests for the trip. Online only: suggestions are not
+    /// cached, an old one would be wrong by now.
+    public func refreshProposals() async {
+        guard let current = trip, current.startDate != nil, isOnline else { return }
+        do {
+            let list = try await api.proposals(tripID: current.id)
+            guard trip?.id == current.id else { return }
+            proposals = list
+            for proposal in list where shownProposalIDs.insert(proposal.id).inserted {
+                analytics.track(.proposalShown(kind: proposal.kind))
+            }
+            if let open = presentedProposal, !list.contains(where: { $0.id == open.id }) {
+                presentedProposal = nil  // answered elsewhere or expired
+            }
+        } catch APIError.notFound {
+            proposals = []
+        } catch {
+            Self.log.info("proposals not loaded: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// One tap: applies the suggestion. `alternative` picks one of the offered indoor places.
+    public func accept(_ proposal: PlanProposal, alternative: PlaceSummary? = nil) async throws {
+        guard let current = trip else { return }
+        // Edits made offline come first: the suggestion is checked against the day versions.
+        await flushEdits()
+        guard pending.isEmpty, isOnline else { throw EditFailure.offline }
+        let outcome: ProposalOutcome
+        do {
+            outcome = try await api.acceptProposal(tripID: current.id, proposalID: proposal.id,
+                                                   alternativePlaceID: alternative?.id)
+        } catch APIError.notFound {
+            await refreshProposals()
+            throw EditFailure.conflict
+        } catch {
+            throw EditFailure.offline
+        }
+        switch outcome {
+        case .applied(let updated):
+            analytics.track(.proposalAccepted(kind: proposal.kind))
+            adopt(updated)
+            presentedProposal = nil
+            await refreshProposals()
+        case .gone(_, let message):
+            await refreshTrip()  // it was answered, expired or the plan moved on: show the plan as it is
+            await refreshProposals()
+            throw EditFailure.rejected(message)
+        case .rejected(_, let message):
+            await refreshProposals()
+            throw EditFailure.rejected(message)
+        }
+    }
+
+    /// "Not now": nothing changes in the plan.
+    public func decline(_ proposal: PlanProposal) async {
+        guard let id = trip?.id else { return }
+        analytics.track(.proposalDeclined(kind: proposal.kind))
+        proposals.removeAll { $0.id == proposal.id }
+        if presentedProposal?.id == proposal.id { presentedProposal = nil }
+        try? await api.declineProposal(tripID: id, proposalID: proposal.id)
+    }
+
+    private func openPendingProposal() async {
+        guard let id = pendingProposalID else { return }
+        if proposals.first(where: { $0.id == id }) == nil { await refreshProposals() }
+        guard let proposal = proposals.first(where: { $0.id == id }) else { return }
+        pendingProposalID = nil
+        presentedProposal = proposal
+    }
+
+    // MARK: - Notifications (phase 4)
+
+    public func refreshNotificationStatus() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        switch settings.authorizationStatus {
+        case .notDetermined: notificationStatus = .notDetermined
+        case .denied: notificationStatus = .denied
+        case .authorized, .provisional, .ephemeral: notificationStatus = .authorized
+        @unknown default: notificationStatus = .unknown
+        }
+    }
+
+    /// Asked after the trip was saved, once, with the reason on screen (SSOT §5).
+    private func offerNotificationsIfNeeded() async {
+        await refreshNotificationStatus()
+        guard notificationStatus == .notDetermined, account != nil,
+              !defaults.bool(forKey: Self.primerKey) else { return }
+        defaults.set(true, forKey: Self.primerKey)
+        // the sign-in sheet is still closing
+        try? await Task.sleep(for: .milliseconds(700))
+        showNotificationPrimer = true
+    }
+
+    /// The system permission prompt; on "Allow" the phone registers with Apple.
+    @discardableResult
+    public func requestNotifications() async -> Bool {
+        let granted = (try? await UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        analytics.track(.notificationsAnswered(granted: granted))
+        await refreshNotificationStatus()
+        if granted { UIApplication.shared.registerForRemoteNotifications() }
+        return granted
+    }
+
+    /// Apple gave this phone its push token: the server keeps it with the account.
+    public func didRegisterForRemoteNotifications(deviceToken data: Data) async {
+        let token = data.map { String(format: "%02x", $0) }.joined()
+        deviceToken = token
+        guard account != nil else { return }  // sent after sign-in
+        do {
+            try await api.setPushToken(token)
+        } catch {
+            Self.log.info("push token not registered: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// A tapped push: open the Trip tab and the suggestion it is about.
+    public func handleNotification(proposalID: String?, kind: String?) {
+        analytics.track(.pushOpened(kind: kind))
+        requestedTab = .trip
+        pendingProposalID = proposalID
+        Task { await openPendingProposal() }
     }
 }
 

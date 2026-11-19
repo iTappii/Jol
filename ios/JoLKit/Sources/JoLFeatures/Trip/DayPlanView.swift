@@ -46,6 +46,7 @@ struct DayPlanView: View {
             }
         }
         .onAppear { app.analytics.track(.screen("day_plan")) }
+        .task { await app.refreshProposals() }
     }
 
     private func content(_ day: TripDay) -> some View {
@@ -53,6 +54,9 @@ struct DayPlanView: View {
             VStack(alignment: .leading, spacing: JoLSpacing.m) {
                 map(day)
                 WeatherBanner(weather: day.weather)
+                if let proposal = app.proposals.rainBanner(forDay: day.id) {
+                    RainSuggestionBanner(proposal: proposal)
+                }
                 if !app.isOnline || !app.pending.isEmpty { OfflineBanner(pending: app.pending.ops.count) }
                 if let notice = app.syncNotice { SyncNoticeBanner(notice: notice) { app.syncNotice = nil } }
                 if let errorVerbatim {

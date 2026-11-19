@@ -13,12 +13,12 @@ _next_id = iter(range(1, 10_000))
 
 
 def place(name, lat, lon, category, weather, segment="mid", tags=(), hours="09:00-20:00",
-          rating=4.0, entry=0, check=None, visit=60, day_trip=False, dishes=()):
+          rating=4.0, entry=0, check=None, visit=60, day_trip=False, dishes=(), altitude=None):
     return PlaceInfo(
         id=next(_next_id), name_en=name, name_ru=name + " (ru)", point=Point(lat, lon),
         category=category, weather_type=weather, segment=segment, tags=frozenset(tags),
         avg_check_kzt=check, entry_price_kzt=entry, hours=try_parse(hours), visit_min=visit,
-        rating=rating, is_day_trip=day_trip, dish_ids=frozenset(dishes),
+        rating=rating, is_day_trip=day_trip, dish_ids=frozenset(dishes), altitude_m=altitude,
     )
 
 
@@ -30,14 +30,15 @@ def almaty() -> dict[str, PlaceInfo]:
 
     # mountains (outdoor)
     add("medeu", 43.157, 77.058, "activity", "outdoor", tags=["mountains", "sport", "top"],
-        rating=4.8, entry=3000, visit=120, hours="24/7")
+        rating=4.8, entry=3000, visit=120, hours="24/7", altitude=1700)
     add("shymbulak", 43.128, 77.081, "ski_resort", "outdoor", segment="premium",
         tags=["mountains", "nature", "views", "top"], rating=4.7, entry=8000, visit=180,
-        hours="09:00-18:00")
+        hours="09:00-18:00", altitude=2260)
     add("kok-tobe", 43.233, 76.977, "viewpoint", "outdoor", tags=["views", "city", "top"],
-        rating=4.5, entry=2500, hours="10:00-23:00")
+        rating=4.5, entry=2500, hours="10:00-23:00", altitude=1100)
     add("big-lake", 43.051, 76.985, "nature", "outdoor", segment="economy",
-        tags=["nature", "mountains", "quiet"], rating=4.6, visit=120, hours="24/7")
+        tags=["nature", "mountains", "quiet"], rating=4.6, visit=120, hours="24/7",
+        altitude=2500)
     # city outdoor
     add("panfilov", 43.2588, 76.9528, "park", "outdoor", segment="economy",
         tags=["city", "history"], rating=4.4, hours="24/7")
@@ -65,10 +66,10 @@ def almaty() -> dict[str, PlaceInfo]:
     # excursions
     add("charyn", 43.355, 79.080, "nature", "outdoor", segment="mid",
         tags=["nature", "quiet", "views"], rating=4.8, entry=1500, visit=180, hours="24/7",
-        day_trip=True)
+        day_trip=True, altitude=600)
     add("kolsai", 42.941, 78.326, "nature", "outdoor", segment="mid",
         tags=["nature", "mountains", "quiet", "overnight"], rating=4.8, visit=180, hours="24/7",
-        day_trip=True)
+        day_trip=True, altitude=1800)
     # food
     add("navat", 43.2370, 76.9510, "restaurant", "indoor", segment="mid", check=7000,
         rating=4.6, hours="10:00-23:00", dishes=[1, 2])  # 1 = beshbarmak, 2 = plov

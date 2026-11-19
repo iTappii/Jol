@@ -60,6 +60,7 @@ let package = Package(
         ),
         .testTarget(name: "JoLDomainTests", dependencies: ["JoLDomain"]),
         .testTarget(name: "JoLFeaturesTests", dependencies: ["JoLFeatures", "JoLDomain"]),
+        .testTarget(name: "JoLNetworkTests", dependencies: ["JoLNetwork", "JoLDomain"]),
     ],
     swiftLanguageModes: [.v6]
 )
