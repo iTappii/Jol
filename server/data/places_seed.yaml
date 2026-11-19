@@ -16,7 +16,7 @@ places:
     radius_m: 3000
     category: activity
     weather_type: outdoor
-    tags: [mountains, sport, views, family]
+    tags: [mountains, sport, views, family, rink]   # `rink`: its own weather table (SSOT §5)
   - slug: medeu-dam
     name_en: Medeu dam
     name_ru: Медеуская плотина

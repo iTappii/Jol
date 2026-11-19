@@ -8,6 +8,7 @@ public enum AppTab: String, Hashable, CaseIterable {
 /// TabBar: Today · Trip · Explore · Wallet · Profile (SSOT §10).
 public struct RootView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: AppTab = .explore
 
     public init() {}
@@ -35,6 +36,35 @@ public struct RootView: View {
         .task { await app.loadConfig() }
         .task { await app.restore() }
         .task { app.startSync() }
+        // a tapped push asks for the Trip tab
+        .onChange(of: app.requestedTab) { _, requested in
+            if let requested {
+                tab = requested
+                app.requestedTab = nil
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task {
+                    await app.refreshProposals()
+                    await app.refreshNotificationStatus()
+                }
+            }
+        }
+        .sheet(item: Bindable(app).presentedProposal) { proposal in
+            ProposalSheet(proposal: proposal)
+                .environment(app)
+                .environment(\.locale, app.profile.language.locale)
+                .presentationDetents([.medium, .large])
+                .presentationCornerRadius(JoLRadius.sheet)
+        }
+        .sheet(isPresented: Bindable(app).showNotificationPrimer) {
+            NotificationPrimerSheet()
+                .environment(app)
+                .environment(\.locale, app.profile.language.locale)
+                .presentationDetents([.medium])
+                .presentationCornerRadius(JoLRadius.sheet)
+        }
     }
 }
 

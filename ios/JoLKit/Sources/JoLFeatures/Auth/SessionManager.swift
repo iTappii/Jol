@@ -73,23 +73,36 @@ public actor SessionManager: RequestAuthorizer {
 
     public func authorization(operationID: String, path: String?) async -> String? {
         switch operationID {
-        case "getTrip", "deleteTrip":
-            // An unclaimed trip is read with its claim token; once claimed, the account owns it.
+        case "getTrip", "deleteTrip", "editPlan", "getReplacements", "listProposals", "acceptProposal",
+             "declineProposal", "getBestTime":
+            // An unclaimed trip is read and edited with its claim token; once claimed, the account
+            // owns it. (Phase 3 left the edit calls out of this list: they went out anonymous.)
             if let id = Self.tripID(in: path), let token = tripToken(for: id) { return "Trip \(token)" }
             return await bearer()
-        case "generateTrip", "claimTrip", "listTrips", "getMe", "updateMe", "deleteAccount":
+        case "generateTrip", "claimTrip", "listTrips", "getMe", "updateMe", "deleteAccount",
+             "setPushToken", "clearPushToken":
             return await bearer()
         default:
             return nil
         }
     }
 
+    /// The trip a request is about: `/v1/trips/{id}/...`, or the `trip_id` query parameter (best time).
     static func tripID(in path: String?) -> String? {
         guard let path else { return nil }
-        let parts = path.split(separator: "?").first?.split(separator: "/").map(String.init) ?? []
-        guard let i = parts.firstIndex(of: "trips"), parts.indices.contains(i + 1) else { return nil }
-        let id = parts[i + 1]
-        return id == "generate" ? nil : id
+        let halves = path.split(separator: "?", maxSplits: 1).map(String.init)
+        let parts = halves.first?.split(separator: "/").map(String.init) ?? []
+        if let i = parts.firstIndex(of: "trips"), parts.indices.contains(i + 1) {
+            let id = parts[i + 1]
+            return id == "generate" ? nil : id
+        }
+        if halves.count == 2 {
+            for pair in halves[1].split(separator: "&") {
+                let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                if kv.count == 2, kv[0] == "trip_id", !kv[1].isEmpty { return kv[1] }
+            }
+        }
+        return nil
     }
 
     private func bearer() async -> String? {

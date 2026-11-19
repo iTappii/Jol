@@ -54,6 +54,7 @@ targets:
       path: JoL/JoL.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        aps-environment: development   # Xcode switches it to production for App Store builds
     info:
       path: JoL/Info.plist
       properties:
