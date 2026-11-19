@@ -84,6 +84,10 @@ day:
   drop_penalty_sight: 1000
   drop_penalty_meal: 800
   fill_min_score: 0.45        # sights above the pace minimum are added only above this score
+  # Phase 4: a point that scores below this on the weather of its own place and day is never
+  # added as a filler, even when the day is short of its pace minimum (SSOT §5: no Shymbulak in
+  # the rain). Wished places are the tourist's choice and are not affected.
+  fill_min_weather: 0.25
   fill_radius_km: 12          # a new sight must be this close to the day's other sights
   food_radius_km: 2.5         # lunch/dinner is picked this close to the sights (else nearest)
   food_fallback_radius_km: 6
@@ -139,3 +143,33 @@ directions:
   transit_wait_min: 6         # average wait for a bus
   transit_max_km: 25          # beyond this there is no city public transport: tour / transfer / taxi
   path_max_points: 80         # map line is thinned to this many points
+
+# --- Phase 4: weather and adapting the plan (SSOT §5) -------------------------------------------
+
+# Weather is read per "cell", not per city: the city, Medeu, Shymbulak and Kolsai have different
+# weather on the same day. Places in the same grid square and altitude band share one forecast.
+cells:
+  grid_deg: 0.25            # about 28 km x 20 km at Almaty's latitude: the whole city is one cell
+  altitude_band_m: 400      # city ~800, Kok-Tobe ~1200, Medeu / BAO ~1600, Shymbulak ~2400
+  default_altitude_m: 800   # places without an altitude
+
+# Places with their own weather table (by tag). Medeu rink: SSOT §5 "каток Медеу — отдельным
+# правилом": frost is what it wants; heat and storm close it.
+place_weather_overrides:
+  rink: {clear: 1.0, cloudy: 0.8, rain: 0.4, heat: 0.0, frost: 1.0, storm: 0.0}
+
+adapt:
+  swap_drop: 0.3            # tomorrow's mean Weather score fell by this much -> offer a swap
+  swap_min_gain: 0.15       # ...but only when the swap lifts the two days by this much on average
+  storm_lookahead_days: 3   # a storm this close removes / moves a mountain trip
+  rain_now_minutes: 20      # indoor alternative within this many minutes of travel
+  rain_candidates: 6        # candidates tried (each by a trial re-plan) for the banner
+  banner_ttl_min: 180       # a "rain now" suggestion is stale after this
+  proposal_ttl_hours: 48    # an unanswered proposal expires
+  mountain_altitude_m: 1500 # at or above this a place gets mountain safety warnings
+  safety_wind_ms: 12        # strong wind warning
+  safety_cold_c: -10        # cold warning (daily minimum at the place's altitude)
+  best_time_days: 7         # "best time" looks this many days ahead when there is no trip
+  day_hours: [480, 1260]    # hours of the day considered for "best hours": 08:00-21:00
+  heat_morning: [480, 660]  # when the daily forecast is "heat" and no hourly data: go early...
+  heat_evening: [1080, 1260]  # ...or late

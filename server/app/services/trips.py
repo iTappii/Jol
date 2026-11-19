@@ -12,12 +12,26 @@ from app.api.schemas_trip import TripRequest
 from app.core.config import Settings
 from app.core.tokens import hash_token, new_secret_token
 from app.domain.hours import ALMATY, try_parse
+from app.domain.trip.adapt import day_score, view_of_planned
 from app.domain.trip.budget import nights_of, resolve_budget
 from app.domain.trip.config import RouteConfig
 from app.domain.trip.planner import generate_plan
 from app.domain.trip.travel import RoadMetrics
-from app.domain.trip.types import PlaceInfo, PlanResult, Point, StayInfo, TripInput, Warning
-from app.domain.trip.weather import weather_for_days
+from app.domain.trip.types import (
+    DayWeather,
+    PlaceInfo,
+    PlanResult,
+    Point,
+    StayInfo,
+    TripInput,
+    Warning,
+)
+from app.domain.trip.weather import (
+    city_cell,
+    day_weather_to_dict,
+    place_cell,
+    weather_for_days,
+)
 from app.models import DayPlan, Dish, Place, PlanItem, Stay, Trip, TripWish, User
 from app.models.enums import (
     Currency,
@@ -55,6 +69,7 @@ def to_place_info(p: Place) -> PlaceInfo:
         avg_check_kzt=p.avg_check_kzt, entry_price_kzt=p.entry_price_kzt,
         hours=try_parse(p.opening_hours), visit_min=p.visit_duration_min, rating=p.rating,
         is_day_trip=p.is_day_trip, dish_ids=frozenset(d.id for d in p.dishes),
+        altitude_m=p.altitude_m,
     )
 
 
@@ -162,6 +177,8 @@ def create_trip(
     if not ok:
         warnings.append(Warning("forecast_unavailable"))
     weather = weather_for_days(cfg, start, req.days, forecast, today)
+    infos = [to_place_info(p) for p in published]
+    cell_weather = _cell_weather(deps, infos, start, req.days, weather, today, warnings)
 
     trip_input = TripInput(
         days=req.days, start_date=start, segment=budget.segment, styles=frozenset(styles),
@@ -170,8 +187,8 @@ def create_trip(
         daily_budget_kzt=budget.daily_spend_kzt,
     )
     plan = generate_plan(
-        trip_input, [to_place_info(p) for p in published], weather, cfg,
-        metrics=deps.metrics, solver=settings.route_solver,
+        trip_input, infos, weather, cfg, metrics=deps.metrics, solver=settings.route_solver,
+        cell_weather=cell_weather,
     )
     warnings = [*warnings, *plan.warnings]
 
@@ -194,7 +211,7 @@ def create_trip(
         trip.saved_at = datetime.now(UTC)
     db.add(trip)
     db.flush()
-    _persist(db, trip, plan, stay_rows, place_ids, dish_ids)
+    _persist(db, trip, plan, stay_rows, place_ids, dish_ids, {p.id: p for p in infos}, cfg)
     trip.generation_ms = round((time.perf_counter() - started) * 1000)
     db.commit()
     log.info("trip %s: %d days, %d wishes, %d ms", trip.id, req.days,
@@ -202,8 +219,35 @@ def create_trip(
     return trip, token
 
 
+def _cell_weather(
+    deps: GenerationDeps, places: list[PlaceInfo], start: date | None, days: int,
+    city: list[DayWeather], today: date, warnings: list[Warning],
+) -> dict[str, list[DayWeather]]:
+    """The forecast of every cell other than the city's (mountains, Charyn, Kolsai), per day. A day
+    the forecast does not reach gets the city's weather for it. Nothing to ask without dates."""
+    if start is None:
+        return {}
+    cfg = deps.cfg
+    home = city_cell(cfg).key
+    cells = {c.key: c for c in (place_cell(cfg, p) for p in places) if c.key != home}
+    if not cells:
+        return {}
+    data, ok = deps.weather.daily_cells(list(cells.values()), today)
+    if not ok and not any(w.code == "forecast_unavailable" for w in warnings):
+        warnings.append(Warning("forecast_unavailable"))
+    out: dict[str, list[DayWeather]] = {}
+    for key, by_date in data.items():
+        if not by_date:
+            continue
+        out[key] = [
+            by_date.get(date.fromordinal(start.toordinal() + i)) or city[i] for i in range(days)
+        ]
+    return out
+
+
 def _persist(db: Session, trip: Trip, plan: PlanResult, stay_rows: list[tuple[StayInfo, dict]],
-             place_ids: list[int], dish_ids: list[int]) -> None:
+             place_ids: list[int], dish_ids: list[int], by_id: dict[int, PlaceInfo],
+             cfg: RouteConfig) -> None:
     stay_ids: dict[int, int] = {}
     for info, cols in stay_rows:
         stay = Stay(trip_id=trip.id, **cols)
@@ -239,6 +283,9 @@ def _persist(db: Session, trip: Trip, plan: PlanResult, stay_rows: list[tuple[St
                 "t_max": day.weather.t_max, "t_min": day.weather.t_min,
                 "precip_prob": day.weather.precip_prob, "wind_ms": day.weather.wind_ms,
             },
+            cell_weather={k: day_weather_to_dict(v) for k, v in day.cell_weather.items()},
+            weather_score=day_score(cfg, view_of_planned(day, by_id)),
+            weather_checked_at=datetime.now(UTC),
             base_lat=day.base.lat, base_lon=day.base.lon,
             entry_kzt=day.entry_kzt, food_kzt=day.food_kzt, transport_kzt=day.transport_kzt,
             lodging_kzt=day.lodging_kzt,

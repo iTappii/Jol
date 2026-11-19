@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 from test_trips_api import env, request, world  # noqa: F401  (fixtures)
+from test_trips_api import place as make_place
 
 from app.models import DayPlan, PlanItem, Trip
 from app.models.enums import ItemStatus
@@ -154,3 +155,28 @@ def test_directions_unpublished_place_is_404(env):  # noqa: F811
     r = env.api.get("/v1/directions", params={
         "from_lat": 43.2, "from_lon": 76.9, "to_place_id": env.w["draft"].id})
     assert r.status_code == 404
+
+
+def test_replace_puts_the_other_place_in_the_same_row(env):  # noqa: F811
+    t, h = make_trip(env)
+    day = t["days"][0]
+    item = first_sight(day)
+    # places published after the plan was made: the small test world has none left over
+    env.db.add_all([
+        make_place(f"spare-{n}", item["place"]["lat"] + 0.003 * n, item["place"]["lon"] + 0.003 * n,
+                   item["place"]["category"], item["place"]["weather_type"], "mid", ["city"],
+                   "00:00-24:00", 4.0, 0)
+        for n in range(4)
+    ])
+    env.db.flush()
+    found = env.api.get(f"/v1/trips/{t['id']}/items/{item['id']}/replacements", headers=h
+                        ).json()["items"]
+    assert found, "spare places next door must be offered"
+    new_id = found[0]["place"]["id"]
+    r = edit(env, t, h, [{"op": "replace", "day_id": day["id"], "item_id": item["id"],
+                          "place_id": new_id}])
+    assert r.status_code == 200, r.text
+    out = next(d for d in r.json()["days"] if d["id"] == day["id"])
+    row = next(i for i in out["items"] if i["id"] == item["id"])
+    assert row["place"]["id"] == new_id and row["place"]["id"] != item["place"]["id"]
+    assert env.db.get(PlanItem, item["id"]).place_id == new_id  # stored, not only shown

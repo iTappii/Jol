@@ -8,12 +8,30 @@ from app.services.oauth import IdentityError, VerifiedIdentity
 
 
 class FakeWeather:
-    def __init__(self, forecast: dict[date, DayWeather] | None = None, ok: bool = True):
+    """`forecast` is the city's, by date; `cells` the other cells' (key -> date -> weather);
+    `current` and `hourly` feed the refresh jobs."""
+
+    def __init__(self, forecast: dict[date, DayWeather] | None = None, ok: bool = True,
+                 cells: dict | None = None, current: dict | None = None,
+                 hourly: dict | None = None):
         self.data, self.ok, self.calls = forecast or {}, ok, 0
+        self.cells, self.now, self.hours = cells or {}, current or {}, hourly or {}
+        self.cell_calls = 0
 
     def forecast(self, start, days, today):
         self.calls += 1
         return self.data, self.ok
+
+    def daily_cells(self, cells, today):
+        self.cell_calls += 1
+        data = {c.key: self.cells.get(c.key, self.data) for c in cells}
+        return data, self.ok
+
+    def hourly_cells(self, cells, today):
+        return {c.key: self.hours.get(c.key, []) for c in cells}, self.ok
+
+    def current_cells(self, cells):
+        return {c.key: self.now[c.key] for c in cells if c.key in self.now}, self.ok
 
 
 class FakeGeocoder:

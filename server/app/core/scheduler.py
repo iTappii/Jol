@@ -1,7 +1,8 @@
 """Periodic jobs inside the API container (SSOT §13: APScheduler until Redis + Celery).
 
-Phase 0 registers no jobs. Weather (phase 4), point expiry (phase 7) and push jobs are
-added here with `scheduler.add_job(...)`, always in the Asia/Almaty time zone.
+Weather (phase 4) is registered here; point expiry (phase 7) and the like are added the same way,
+always in the Asia/Almaty time zone. One API container runs the scheduler: with several replicas
+each would run every job, so put `SCHEDULER_ENABLED=false` on all but one.
 """
 
 import logging
@@ -17,6 +18,9 @@ scheduler = BackgroundScheduler(timezone=ALMATY_TZ)
 
 def register_jobs() -> None:
     """Add periodic jobs here as phases land."""
+    from app.services import weather_jobs
+
+    weather_jobs.register(scheduler, ALMATY_TZ)
 
 
 def start_scheduler() -> None:

@@ -86,14 +86,16 @@ class DayState:
     items: list[ItemState]
     day_mode: Mode | None = None
     leg_modes: dict[str, Mode] = field(default_factory=dict)
+    #: Weather of the other cells that day (see `_Day.cell_weather`).
+    cell_weather: dict[str, DayWeather] = field(default_factory=dict)
     structural: bool = False  # something other than a status mark changed: plan this day again
     rebuild: bool = False
 
 
 @dataclass(frozen=True)
 class Op:
-    op: str  # remove | add | replace | move | set_status | set_leg_mode | set_day_mode |
-    #          set_segment | rebuild
+    op: str  # remove | add | replace | move | swap_days | set_status | set_leg_mode |
+    #          set_day_mode | set_segment | rebuild
     day_id: int
     item_id: int | None = None  # the point; for set_leg_mode the point the leg starts at
     place_id: int | None = None
@@ -225,6 +227,14 @@ def apply_op(days: dict[int, DayState], op: Op, ctx: EditContext) -> None:
         day.items.remove(item)
         target.items.append(item)
         target.structural = True
+    elif op.op == "swap_days":
+        other = days.get(op.to_day_id) if op.to_day_id is not None else None
+        if other is None:
+            raise EditError("not_found")
+        if other is day:
+            raise EditError("bad_request")
+        _swap_days(day, other, days)
+        other.structural = True
     elif op.op == "set_segment":
         if op.segment not in SEGMENTS:
             raise EditError("bad_request")
@@ -241,6 +251,25 @@ def apply_op(days: dict[int, DayState], op: Op, ctx: EditContext) -> None:
     else:
         raise EditError("bad_request")
     day.structural = True
+
+
+def _swap_days(a: DayState, b: DayState, days: dict[int, DayState]) -> None:
+    """Two days trade what is planned in them; each keeps its own date, weather, stay and budget
+    segment (SSOT §5: "поменять дни местами"). Refused for a day that is under way, for the day
+    trips that sleep over, and when a day trip would land on the first or last day."""
+    for day in (a, b):
+        if any(i.status != "planned" for i in day.items):
+            raise EditError("item_done")
+        if day.overnight or day.prev_overnight:
+            raise EditError("swap_not_allowed")
+    last = max(d.index for d in days.values())
+    for src, dst in ((a, b), (b, a)):
+        if src.is_excursion and dst.index in (0, last):
+            raise EditError("excursion_locked")
+    a.items, b.items = b.items, a.items
+    a.is_excursion, b.is_excursion = b.is_excursion, a.is_excursion
+    a.day_mode, b.day_mode = b.day_mode, a.day_mode
+    a.leg_modes, b.leg_modes = b.leg_modes, a.leg_modes
 
 
 def _check_mode(mode: Mode | None) -> None:
@@ -307,6 +336,7 @@ def _single_day_planner(
     start, end = window_for(day, ctx.cfg)
     pday = planner.days[0]
     pday.index, pday.date, pday.weather = day.index, day.date, day.weather
+    pday.cell_weather = dict(day.cell_weather)
     pday.base, pday.stay_ref, pday.overnight = day.base, day.stay_ref, day.overnight
     pday.start_min, pday.end_min = start, end
     planner.day_mode, planner.leg_modes = day.day_mode, dict(day.leg_modes)
@@ -432,3 +462,35 @@ def replacement_candidates(
         if len(chosen) == cfg.replacement_count:
             break
     return chosen
+
+
+def check_ops(
+    days: dict[int, DayState],
+    ops: list[Op],
+    trip: TripInput,
+    places: list[PlaceInfo],
+    ctx: EditContext,
+    *,
+    metrics: RoadMetrics | None = None,
+    solver: str = "auto",
+) -> bool:
+    """Would these operations go through? Tried on copies: nothing in `days` or `ctx` changes.
+    The weather proposals use this so that they only ever offer what can be applied."""
+    trial = copy.deepcopy(days)
+    trial_ctx = EditContext(
+        ctx.cfg, ctx.by_id, {i.place_id for s in trial.values() for i in s.items}
+    )
+    try:
+        for op in ops:
+            apply_op(trial, op, trial_ctx)
+        for state in trial.values():
+            if not state.structural:
+                continue
+            elsewhere = {
+                i.place_id for k, o in trial.items() if k != state.day_id for i in o.items
+            }
+            replan(state, trip, places, trial_ctx, used_elsewhere=elsewhere, metrics=metrics,
+                   solver=solver)
+    except EditError:
+        return False
+    return True

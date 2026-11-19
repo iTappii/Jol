@@ -220,6 +220,7 @@ class EditOpKind(StrEnum):
     add = "add"  # place_id: any published place, appended to the day and planned in
     replace = "replace"  # item_id, place_id
     move = "move"  # item_id, to_day_id
+    swap_days = "swap_days"  # to_day_id: the two days trade their contents (weather proposals)
     set_status = "set_status"  # item_id, status (visited / skipped / planned)
     set_leg_mode = "set_leg_mode"  # item_id = where the leg starts (omit: from the stay), mode
     set_day_mode = "set_day_mode"  # mode (omit to go back to the default)
