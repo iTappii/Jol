@@ -403,6 +403,24 @@ def today_trip(env):  # noqa: F811
 NOW = datetime.combine(TODAY, time(14, 0), tzinfo=ALMATY)
 
 
+class _FrozenDatetime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return NOW.astimezone(tz) if tz is not None else NOW.replace(tzinfo=None)
+
+
+@pytest.fixture
+def frozen_clock(monkeypatch):
+    """The API reads the real clock: pin it to NOW, or a "rain now" proposal made at 14:00
+    has expired (banner_ttl_min) whenever the suite runs after 17:00 in Almaty."""
+    import app.api.weather as weather_api
+    from app.services import plan_edit
+
+    monkeypatch.setattr(adapt, "datetime", _FrozenDatetime)
+    monkeypatch.setattr(plan_edit, "datetime", _FrozenDatetime)
+    monkeypatch.setattr(weather_api, "now_almaty", lambda: NOW)
+
+
 def current(env, condition, *, fetched=None, cell=None):  # noqa: F811
     """The 30-minute job: current weather saved for every cell."""
     provider = FakeWeather(current={
@@ -411,6 +429,7 @@ def current(env, condition, *, fetched=None, cell=None):  # noqa: F811
     store.refresh(env.db, provider, CFG, SnapshotKind.current, TODAY, fetched or NOW)
 
 
+@pytest.mark.usefixtures("frozen_clock")
 def test_rain_over_the_next_outdoor_point_offers_indoor_places_close_by(env):  # noqa: F811
     t, h, item_id = today_trip(env)
     current(env, "rain")
@@ -429,6 +448,7 @@ def test_rain_over_the_next_outdoor_point_offers_indoor_places_close_by(env):  #
     assert len(adapt.open_proposals(env.db, uuid.UUID(t["id"]))) == 1
 
 
+@pytest.mark.usefixtures("frozen_clock")
 def test_accepting_puts_the_chosen_indoor_place_in_the_plan(env):  # noqa: F811
     t, h, item_id = today_trip(env)
     current(env, "rain")
@@ -444,6 +464,7 @@ def test_accepting_puts_the_chosen_indoor_place_in_the_plan(env):  # noqa: F811
     assert swapped["place"]["id"] == chosen and swapped["place"]["weather_type"] == "indoor"
 
 
+@pytest.mark.usefixtures("frozen_clock")
 def test_a_place_that_was_not_offered_is_refused(env):  # noqa: F811
     t, h, _ = today_trip(env)
     current(env, "rain")
@@ -454,6 +475,7 @@ def test_a_place_that_was_not_offered_is_refused(env):  # noqa: F811
     assert env.db.get(PlanProposal, p.id).status is ProposalStatus.proposed  # still open
 
 
+@pytest.mark.usefixtures("frozen_clock")
 def test_the_suggestion_goes_away_when_the_rain_stops(env):  # noqa: F811
     t, h, _ = today_trip(env)
     current(env, "rain")
@@ -465,6 +487,7 @@ def test_the_suggestion_goes_away_when_the_rain_stops(env):  # noqa: F811
     assert env.api.get(f"/v1/trips/{t['id']}/proposals", headers=h).json()["items"] == []
 
 
+@pytest.mark.usefixtures("frozen_clock")
 def test_no_suggestion_without_fresh_weather_or_when_the_next_point_is_indoors(env):  # noqa: F811
     t, h, item_id = today_trip(env)
     old = NOW - timedelta(hours=3)
@@ -479,6 +502,7 @@ def test_no_suggestion_without_fresh_weather_or_when_the_next_point_is_indoors(e
     assert adapt.evaluate_rain_now(env.db, fresh(env, t), deps(env), NOW) is None
 
 
+@pytest.mark.usefixtures("frozen_clock")
 def test_other_days_are_not_checked_for_rain_now(env):  # noqa: F811
     t, h = make_trip(env, ["clear", "clear", "clear"], start=1)  # starts tomorrow
     current(env, "rain")
