@@ -33,6 +33,7 @@ public struct RootView: View {
         .tint(JoLColor.accent)
         .environment(\.locale, app.profile.language.locale)
         .task { await app.loadConfig() }
+        .task { await app.restore() }
     }
 }
 
@@ -47,21 +48,6 @@ struct TodayView: View {
             )
             .jolScreenBackground()
             .navigationTitle(Text("tab.today", bundle: .module))
-        }
-    }
-}
-
-struct TripView: View {
-    var body: some View {
-        NavigationStack {
-            EmptyStateView(
-                systemImage: "calendar",
-                title: "trip.empty.title",
-                message: "trip.empty.message",
-                bundle: .module
-            )
-            .jolScreenBackground()
-            .navigationTitle(Text("tab.trip", bundle: .module))
         }
     }
 }

@@ -50,6 +50,10 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+    entitlements:
+      path: JoL/JoL.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
     info:
       path: JoL/Info.plist
       properties:

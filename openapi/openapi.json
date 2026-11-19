@@ -1,6 +1,33 @@
 {
   "components": {
     "schemas": {
+      "AlternativeOut": {
+        "properties": {
+          "cost_kzt": {
+            "title": "Cost Kzt",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "place_id": {
+            "title": "Place Id",
+            "type": "integer"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/BudgetSegment"
+          }
+        },
+        "required": [
+          "segment",
+          "place_id",
+          "name",
+          "cost_kzt"
+        ],
+        "title": "AlternativeOut",
+        "type": "object"
+      },
       "AppConfig": {
         "properties": {
           "currency_rates": {
@@ -46,6 +73,92 @@
         "title": "AppConfig",
         "type": "object"
       },
+      "AppleSignIn": {
+        "properties": {
+          "identity_token": {
+            "maxLength": 4096,
+            "title": "Identity Token",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "nonce": {
+            "description": "Raw nonce; the app sent its SHA-256 hex to Apple",
+            "maxLength": 200,
+            "minLength": 8,
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity_token",
+          "nonce"
+        ],
+        "title": "AppleSignIn",
+        "type": "object"
+      },
+      "AuthSession": {
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "description": "Access token lifetime, seconds",
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "refresh_token": {
+            "title": "Refresh Token",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserOut"
+          }
+        },
+        "required": [
+          "access_token",
+          "refresh_token",
+          "expires_in",
+          "user"
+        ],
+        "title": "AuthSession",
+        "type": "object"
+      },
+      "BudgetInput": {
+        "properties": {
+          "amount": {
+            "description": "In the request currency; omit to choose by segment",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Amount",
+            "type": "integer"
+          },
+          "includes_lodging": {
+            "default": true,
+            "description": "Does the amount cover the hotel?",
+            "title": "Includes Lodging",
+            "type": "boolean"
+          },
+          "per": {
+            "$ref": "#/components/schemas/BudgetScope"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/BudgetSegment"
+          }
+        },
+        "title": "BudgetInput",
+        "type": "object"
+      },
+      "BudgetScope": {
+        "enum": [
+          "trip",
+          "day"
+        ],
+        "title": "BudgetScope",
+        "type": "string"
+      },
       "BudgetSegment": {
         "description": "SSOT §4 budget segments: Эконом / Средний / Премиум.",
         "enum": [
@@ -55,6 +168,64 @@
         ],
         "title": "BudgetSegment",
         "type": "string"
+      },
+      "BudgetSummary": {
+        "properties": {
+          "budget_total_kzt": {
+            "title": "Budget Total Kzt",
+            "type": "integer"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "daily_budget_kzt": {
+            "title": "Daily Budget Kzt",
+            "type": "integer"
+          },
+          "over_budget_pct": {
+            "description": "How far planned spend is above the budget, % (omitted when within)",
+            "title": "Over Budget Pct",
+            "type": "integer"
+          },
+          "planned_lodging_kzt": {
+            "title": "Planned Lodging Kzt",
+            "type": "integer"
+          },
+          "planned_spend_kzt": {
+            "title": "Planned Spend Kzt",
+            "type": "integer"
+          },
+          "planned_total_kzt": {
+            "title": "Planned Total Kzt",
+            "type": "integer"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/BudgetSegment"
+          }
+        },
+        "required": [
+          "segment",
+          "currency",
+          "planned_spend_kzt",
+          "planned_lodging_kzt",
+          "planned_total_kzt"
+        ],
+        "title": "BudgetSummary",
+        "type": "object"
+      },
+      "ClaimRequest": {
+        "properties": {
+          "claim_token": {
+            "maxLength": 200,
+            "title": "Claim Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_token"
+        ],
+        "title": "ClaimRequest",
+        "type": "object"
       },
       "Currency": {
         "enum": [
@@ -106,6 +277,118 @@
           "intervals"
         ],
         "title": "DayHours",
+        "type": "object"
+      },
+      "DayPlanOut": {
+        "properties": {
+          "base_lat": {
+            "title": "Base Lat",
+            "type": "number"
+          },
+          "base_lon": {
+            "title": "Base Lon",
+            "type": "number"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "depart_leg": {
+            "$ref": "#/components/schemas/LegOut"
+          },
+          "entry_kzt": {
+            "title": "Entry Kzt",
+            "type": "integer"
+          },
+          "food_kzt": {
+            "title": "Food Kzt",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "is_excursion": {
+            "title": "Is Excursion",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lodging_kzt": {
+            "title": "Lodging Kzt",
+            "type": "integer"
+          },
+          "overnight": {
+            "title": "Overnight",
+            "type": "boolean"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/BudgetSegment"
+          },
+          "spend_kzt": {
+            "description": "Entries + food + transport, comparable with the budget",
+            "title": "Spend Kzt",
+            "type": "integer"
+          },
+          "stay_id": {
+            "title": "Stay Id",
+            "type": "integer"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "theme_label": {
+            "title": "Theme Label",
+            "type": "string"
+          },
+          "total_kzt": {
+            "description": "spend + lodging",
+            "title": "Total Kzt",
+            "type": "integer"
+          },
+          "transport_kzt": {
+            "title": "Transport Kzt",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/WeatherOut"
+          }
+        },
+        "required": [
+          "id",
+          "index",
+          "version",
+          "segment",
+          "theme",
+          "theme_label",
+          "is_excursion",
+          "overnight",
+          "weather",
+          "base_lat",
+          "base_lon",
+          "entry_kzt",
+          "food_kzt",
+          "transport_kzt",
+          "lodging_kzt",
+          "spend_kzt",
+          "total_kzt",
+          "items"
+        ],
+        "title": "DayPlanOut",
         "type": "object"
       },
       "DishDetail": {
@@ -194,6 +477,64 @@
         "title": "DishSummary",
         "type": "object"
       },
+      "EmailStart": {
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "EmailStart",
+        "type": "object"
+      },
+      "EmailVerify": {
+        "properties": {
+          "code": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          }
+        },
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "EmailVerify",
+        "type": "object"
+      },
+      "GoogleSignIn": {
+        "properties": {
+          "id_token": {
+            "maxLength": 4096,
+            "title": "Id Token",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          }
+        },
+        "required": [
+          "id_token"
+        ],
+        "title": "GoogleSignIn",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -255,12 +596,74 @@
         "title": "HoursInterval",
         "type": "object"
       },
+      "ItemKind": {
+        "enum": [
+          "sight",
+          "meal"
+        ],
+        "title": "ItemKind",
+        "type": "string"
+      },
+      "ItemStatus": {
+        "enum": [
+          "planned",
+          "visited",
+          "skipped"
+        ],
+        "title": "ItemStatus",
+        "type": "string"
+      },
       "Language": {
         "enum": [
           "en",
           "ru"
         ],
         "title": "Language",
+        "type": "string"
+      },
+      "LegOut": {
+        "properties": {
+          "cost_kzt": {
+            "title": "Cost Kzt",
+            "type": "integer"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TravelMode"
+          }
+        },
+        "required": [
+          "mode",
+          "minutes",
+          "distance_m",
+          "cost_kzt"
+        ],
+        "title": "LegOut",
+        "type": "object"
+      },
+      "LodgingMode": {
+        "enum": [
+          "booked",
+          "suggest",
+          "ignore"
+        ],
+        "title": "LodgingMode",
+        "type": "string"
+      },
+      "Navigator": {
+        "enum": [
+          "apple",
+          "dgis",
+          "google"
+        ],
+        "title": "Navigator",
         "type": "string"
       },
       "OfflineRegion": {
@@ -305,6 +708,14 @@
         ],
         "title": "OfflineRegion",
         "type": "object"
+      },
+      "Pace": {
+        "enum": [
+          "calm",
+          "active"
+        ],
+        "title": "Pace",
+        "type": "string"
       },
       "PlaceCategory": {
         "enum": [
@@ -574,6 +985,83 @@
         "title": "PlaceSummary",
         "type": "object"
       },
+      "PlanItemOut": {
+        "properties": {
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/AlternativeOut"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "cost_kzt": {
+            "title": "Cost Kzt",
+            "type": "integer"
+          },
+          "duration_min": {
+            "title": "Duration Min",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_mandatory": {
+            "title": "Is Mandatory",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ItemKind"
+          },
+          "leg_to_next": {
+            "$ref": "#/components/schemas/LegOut"
+          },
+          "meal": {
+            "description": "lunch | dinner",
+            "title": "Meal",
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceSummary"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Why this place today, in the trip language",
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "start_minute": {
+            "title": "Start Minute",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "kind",
+          "start_minute",
+          "duration_min",
+          "is_mandatory",
+          "cost_kzt",
+          "status",
+          "reason",
+          "reason_code",
+          "place",
+          "alternatives"
+        ],
+        "title": "PlanItemOut",
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "detail": {
@@ -585,6 +1073,480 @@
           "detail"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "ProfileUpdate": {
+        "properties": {
+          "country": {
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Country",
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "default_navigator": {
+            "$ref": "#/components/schemas/Navigator"
+          },
+          "geo_consent": {
+            "title": "Geo Consent",
+            "type": "boolean"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          }
+        },
+        "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "RefreshRequest": {
+        "properties": {
+          "refresh_token": {
+            "maxLength": 200,
+            "title": "Refresh Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refresh_token"
+        ],
+        "title": "RefreshRequest",
+        "type": "object"
+      },
+      "StayInput": {
+        "description": "Lodging: an address (geocoded here) or coordinates, and the price of a night.",
+        "properties": {
+          "address": {
+            "maxLength": 255,
+            "title": "Address",
+            "type": "string"
+          },
+          "first_night": {
+            "default": 0,
+            "description": "0 = the first night of the trip",
+            "maximum": 29.0,
+            "minimum": 0.0,
+            "title": "First Night",
+            "type": "integer"
+          },
+          "last_night": {
+            "description": "Omit = until the end",
+            "maximum": 29.0,
+            "minimum": 0.0,
+            "title": "Last Night",
+            "type": "integer"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "price_per_night": {
+            "description": "In the request currency",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Price Per Night",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price_per_night"
+        ],
+        "title": "StayInput",
+        "type": "object"
+      },
+      "StayOut": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "first_night": {
+            "title": "First Night",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_night": {
+            "title": "Last Night",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "price_per_night_kzt": {
+            "title": "Price Per Night Kzt",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/StaySource"
+          }
+        },
+        "required": [
+          "id",
+          "first_night",
+          "price_per_night_kzt",
+          "source"
+        ],
+        "title": "StayOut",
+        "type": "object"
+      },
+      "StaySource": {
+        "enum": [
+          "own",
+          "suggested"
+        ],
+        "title": "StaySource",
+        "type": "string"
+      },
+      "Style": {
+        "description": "Onboarding step 6 chips (SSOT §3).",
+        "enum": [
+          "nature",
+          "city",
+          "food",
+          "history",
+          "nightlife",
+          "quiet"
+        ],
+        "title": "Style",
+        "type": "string"
+      },
+      "Transport": {
+        "enum": [
+          "walk_transit",
+          "taxi",
+          "own_car"
+        ],
+        "title": "Transport",
+        "type": "string"
+      },
+      "TravelMode": {
+        "enum": [
+          "walk",
+          "transit",
+          "taxi",
+          "car",
+          "transfer"
+        ],
+        "title": "TravelMode",
+        "type": "string"
+      },
+      "TripDetail": {
+        "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/BudgetSummary"
+          },
+          "claim_token": {
+            "description": "Only in the generate response of an anonymous trip: keep it in the Keychain, send it as `Authorization: Trip <token>` to read the trip and to claim it after sign-in",
+            "title": "Claim Token",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayPlanOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "days_count": {
+            "title": "Days Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_top_route": {
+            "title": "Is Top Route",
+            "type": "boolean"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "lodging_mode": {
+            "$ref": "#/components/schemas/LodgingMode"
+          },
+          "pace": {
+            "$ref": "#/components/schemas/Pace"
+          },
+          "quiet": {
+            "title": "Quiet",
+            "type": "boolean"
+          },
+          "saved": {
+            "description": "True once the trip belongs to an account",
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          },
+          "stays": {
+            "items": {
+              "$ref": "#/components/schemas/StayOut"
+            },
+            "title": "Stays",
+            "type": "array"
+          },
+          "styles": {
+            "items": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "title": "Styles",
+            "type": "array"
+          },
+          "transport": {
+            "$ref": "#/components/schemas/Transport"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/TripWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "wishes": {
+            "items": {
+              "$ref": "#/components/schemas/WishOut"
+            },
+            "title": "Wishes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "saved",
+          "days_count",
+          "language",
+          "currency",
+          "pace",
+          "transport",
+          "quiet",
+          "is_top_route",
+          "styles",
+          "lodging_mode",
+          "stays",
+          "wishes",
+          "days",
+          "budget",
+          "warnings"
+        ],
+        "title": "TripDetail",
+        "type": "object"
+      },
+      "TripList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TripListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TripList",
+        "type": "object"
+      },
+      "TripListItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "days_count": {
+            "title": "Days Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items_count": {
+            "title": "Items Count",
+            "type": "integer"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/BudgetSegment"
+          },
+          "start_date": {
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "days_count",
+          "segment",
+          "items_count"
+        ],
+        "title": "TripListItem",
+        "type": "object"
+      },
+      "TripRequest": {
+        "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/BudgetInput"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "days": {
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "dish_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Dish Ids",
+            "type": "array"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "lodging_mode": {
+            "$ref": "#/components/schemas/LodgingMode"
+          },
+          "pace": {
+            "$ref": "#/components/schemas/Pace"
+          },
+          "place_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 30,
+            "title": "Place Ids",
+            "type": "array"
+          },
+          "quiet": {
+            "default": false,
+            "title": "Quiet",
+            "type": "boolean"
+          },
+          "start_date": {
+            "description": "YYYY-MM-DD; omit when dates are unknown",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "stays": {
+            "items": {
+              "$ref": "#/components/schemas/StayInput"
+            },
+            "maxItems": 8,
+            "title": "Stays",
+            "type": "array"
+          },
+          "styles": {
+            "items": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "maxItems": 6,
+            "title": "Styles",
+            "type": "array"
+          },
+          "top_route": {
+            "default": false,
+            "description": "Steps 3-6 skipped: the 'Top Almaty' route from days and budget only",
+            "title": "Top Route",
+            "type": "boolean"
+          },
+          "transport": {
+            "$ref": "#/components/schemas/Transport"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "title": "TripRequest",
+        "type": "object"
+      },
+      "TripWarning": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "TripWarning",
+        "type": "object"
+      },
+      "UserOut": {
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "default_navigator": {
+            "$ref": "#/components/schemas/Navigator"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          }
+        },
+        "required": [
+          "id",
+          "language",
+          "currency",
+          "default_navigator"
+        ],
+        "title": "UserOut",
         "type": "object"
       },
       "ValidationError": {
@@ -627,6 +1589,42 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WeatherOut": {
+        "properties": {
+          "condition": {
+            "description": "clear | cloudy | rain | heat | frost | storm",
+            "title": "Condition",
+            "type": "string"
+          },
+          "precip_prob": {
+            "title": "Precip Prob",
+            "type": "number"
+          },
+          "source": {
+            "description": "forecast | climate",
+            "title": "Source",
+            "type": "string"
+          },
+          "t_max": {
+            "title": "T Max",
+            "type": "number"
+          },
+          "t_min": {
+            "title": "T Min",
+            "type": "number"
+          },
+          "wind_ms": {
+            "title": "Wind Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "condition"
+        ],
+        "title": "WeatherOut",
+        "type": "object"
+      },
       "WeatherType": {
         "description": "SSOT §2: where the visit happens, drives the Weather score (§5).",
         "enum": [
@@ -636,6 +1634,65 @@
         ],
         "title": "WeatherType",
         "type": "string"
+      },
+      "WishKind": {
+        "enum": [
+          "place",
+          "dish"
+        ],
+        "title": "WishKind",
+        "type": "string"
+      },
+      "WishOut": {
+        "properties": {
+          "dish": {
+            "$ref": "#/components/schemas/DishSummary"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WishKind"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceSummary"
+          },
+          "reason_text": {
+            "description": "Why it did not fit, in the trip language",
+            "title": "Reason Text",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WishStatus"
+          },
+          "unplaced_reason": {
+            "title": "Unplaced Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status"
+        ],
+        "title": "WishOut",
+        "type": "object"
+      },
+      "WishStatus": {
+        "enum": [
+          "planned",
+          "unplaced"
+        ],
+        "title": "WishStatus",
+        "type": "string"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "description": "Access token from /v1/auth/*",
+        "scheme": "bearer",
+        "type": "http"
       }
     }
   },
@@ -697,6 +1754,389 @@
         "summary": "Getreadiness",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/auth/apple": {
+      "post": {
+        "operationId": "signInWithApple",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Signinwithapple",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/email/start": {
+      "post": {
+        "description": "Sends a 6-digit code. Always 204 for a well-formed address, so it cannot be used to find\nout which e-mails have accounts.",
+        "operationId": "startEmailSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Startemailsignin",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/email/verify": {
+      "post": {
+        "operationId": "verifyEmailSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Verifyemailsignin",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/google": {
+      "post": {
+        "operationId": "signInWithGoogle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Signinwithgoogle",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "operationId": "refreshSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Refreshsession",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -821,6 +2261,124 @@
         "summary": "Getdish",
         "tags": [
           "places"
+        ]
+      }
+    },
+    "/v1/me": {
+      "delete": {
+        "description": "App Store requirement: delete the account and everything tied to it from inside the app.",
+        "operationId": "deleteAccount",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Deleteaccount",
+        "tags": [
+          "auth"
+        ]
+      },
+      "get": {
+        "operationId": "getMe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Getme",
+        "tags": [
+          "auth"
+        ]
+      },
+      "patch": {
+        "operationId": "updateMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Updateme",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -1097,6 +2655,282 @@
         "summary": "Getplace",
         "tags": [
           "places"
+        ]
+      }
+    },
+    "/v1/trips": {
+      "get": {
+        "operationId": "listTrips",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Listtrips",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/v1/trips/generate": {
+      "post": {
+        "description": "Builds the route from the onboarding answers (SSOT §4). No account needed: the answer holds\na `claim_token` to keep the trip and attach it to an account when the tourist saves it.",
+        "operationId": "generateTrip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Generatetrip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/v1/trips/{trip_id}": {
+      "delete": {
+        "operationId": "deleteTrip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Deletetrip",
+        "tags": [
+          "trips"
+        ]
+      },
+      "get": {
+        "operationId": "getTrip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Gettrip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/v1/trips/{trip_id}/claim": {
+      "post": {
+        "description": "Attaches an anonymous trip to the signed-in account (\"Сохранить\"). Idempotent.",
+        "operationId": "claimTrip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Claimtrip",
+        "tags": [
+          "trips"
         ]
       }
     }

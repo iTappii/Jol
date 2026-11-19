@@ -82,6 +82,11 @@ def _register_phase_commands(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--all", action="store_true", help="list complete places too")
     p.set_defaults(func=_places_report)
 
+    # Phase 2: trips
+    p = sub.add_parser("trip-funnel", help="trips generated vs saved per day, generation time")
+    p.add_argument("--days", type=int, default=14)
+    p.set_defaults(func=_trip_funnel)
+
 
 def _seed_dishes() -> None:
     from app.core.db import SessionLocal
@@ -131,6 +136,35 @@ def _places_report(args: argparse.Namespace) -> None:
         if mismatch:
             line += f" | segment: {mismatch}"
         print(line)
+
+
+def _trip_funnel(args: argparse.Namespace) -> None:
+    """Server-side part of the onboarding funnel (SSOT §11): how many generated routes were saved
+    and how long generation takes. Earlier funnel steps come from the app's analytics events."""
+    from sqlalchemy import text
+
+    from app.core.db import SessionLocal
+
+    sql = text("""
+        SELECT (created_at AT TIME ZONE 'Asia/Almaty')::date AS day,
+               count(*) AS generated,
+               count(user_id) AS saved,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY generation_ms) AS p50,
+               percentile_cont(0.95) WITHIN GROUP (ORDER BY generation_ms) AS p95
+        FROM trips
+        WHERE created_at > now() - make_interval(days => :days)
+        GROUP BY 1 ORDER BY 1 DESC
+    """)
+    with SessionLocal() as session:
+        rows = session.execute(sql, {"days": args.days}).all()
+    print(f"{'day':<12}{'generated':>10}{'saved':>7}{'saved %':>9}{'p50 ms':>8}{'p95 ms':>8}")
+    for day, generated, saved, p50, p95 in rows:
+        pct = 100 * saved / generated if generated else 0
+        print(f"{day!s:<12}{generated:>10}{saved:>7}{pct:>8.0f}%"
+              f"{(p50 or 0):>8.0f}{(p95 or 0):>8.0f}")
+    if not rows:
+        print("no trips yet")
+    print("\ntarget (SSOT §11): saved >= 40% of shown routes; generation about a minute at most")
 
 
 if __name__ == "__main__":

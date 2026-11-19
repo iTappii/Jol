@@ -10,11 +10,13 @@ public struct JoLAPIClient: Sendable {
     let client: Client
     public let baseURL: URL
 
-    public init(baseURL: URL, session: URLSession = .shared) {
+    /// `authorizer` supplies the `Authorization` header per operation (nil = anonymous client).
+    public init(baseURL: URL, session: URLSession = .shared, authorizer: (any RequestAuthorizer)? = nil) {
         self.baseURL = baseURL
         self.client = Client(
             serverURL: baseURL,
-            transport: URLSessionTransport(configuration: .init(session: session))
+            transport: URLSessionTransport(configuration: .init(session: session)),
+            middlewares: authorizer.map { [AuthorizationMiddleware(authorizer: $0)] } ?? []
         )
     }
 
@@ -33,11 +35,22 @@ public struct JoLAPIClient: Sendable {
 public enum APIError: Error, Equatable, LocalizedError {
     case unexpectedStatus(Int)
     case notFound
+    /// 401: no or expired credentials.
+    case unauthorized
+    /// 409: e.g. the e-mail belongs to a staff account.
+    case conflict
+    /// 429.
+    case rateLimited
+    case invalidResponse
 
     public var errorDescription: String? {
         switch self {
         case .unexpectedStatus(let code): "Server answered \(code)"
         case .notFound: "Not found"
+        case .unauthorized: "Not signed in"
+        case .conflict: "Conflict"
+        case .rateLimited: "Too many requests"
+        case .invalidResponse: "Unexpected response"
         }
     }
 }

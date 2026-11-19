@@ -48,8 +48,8 @@ jobs:
         run: |
           python -m app.cli export-openapi ../openapi/openapi.json
           cp ../openapi/openapi.json ../ios/JoLKit/Sources/JoLNetwork/openapi.json
-      - name: Commit refreshed OpenAPI (main only)
-        if: github.event_name == 'push'
+      - name: Commit refreshed OpenAPI (pushes and manual runs)
+        if: github.event_name != 'pull_request'
         working-directory: .
         run: |
           if ! git diff --quiet -- openapi ios/JoLKit/Sources/JoLNetwork/openapi.json; then

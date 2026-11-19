@@ -32,3 +32,26 @@ public struct ConsoleAnalytics: Analytics {
         Self.log.debug("\(event.name, privacy: .public) \(event.properties.description, privacy: .public)")
     }
 }
+
+/// Onboarding funnel (SSOT §11): step views → route shown → route saved.
+public extension AnalyticsEvent {
+    static func onboardingStep(_ step: Int) -> AnalyticsEvent {
+        .init("onboarding_step", ["step": "\(step)"])
+    }
+
+    static func onboardingSkipped(atStep step: Int) -> AnalyticsEvent {
+        .init("onboarding_skipped", ["step": "\(step)"])
+    }
+
+    static func routeRequested(days: Int, topRoute: Bool) -> AnalyticsEvent {
+        .init("route_requested", ["days": "\(days)", "top_route": "\(topRoute)"])
+    }
+
+    static func routeShown(days: Int, topRoute: Bool, unplaced: Int) -> AnalyticsEvent {
+        .init("route_shown", ["days": "\(days)", "top_route": "\(topRoute)", "unplaced": "\(unplaced)"])
+    }
+
+    static func routeSaved(method: String) -> AnalyticsEvent {
+        .init("route_saved", ["method": method])
+    }
+}

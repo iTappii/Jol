@@ -50,3 +50,34 @@ Content work (people, not code) to reach phase 1 acceptance — see `docs/conten
 - [ ] Link dishes to restaurants / cafés.
 - [ ] Run `places-report`, compare real average checks with SSOT §4 thresholds, update SSOT if they disagree.
 - [ ] Build tiles, open the map once on the iPhone, verify in airplane mode.
+
+## Phase 2 — onboarding, route generation, sign-in
+
+| Topic | Decision |
+|---|---|
+| Generator | pure-Python package `app/domain/trip` (no DB/network), all weights, thresholds and norms in `server/data/route_config.yaml`; unit-tested without a database |
+| Ordering | exact DFS for small days, OR-Tools routing with time windows otherwise; the result is re-checked by `simulate`; for days up to 8 stops the exact answer is also computed and the cheaper one wins (OR-Tools alone dropped soft stops on tight windows) |
+| Travel times | OSRM Table matrix when `OSRM_URL` is set, otherwise straight-line × 1.3 with mode speeds; every leg is shown as an estimate (no GTFS for Almaty) |
+| Wishes | places and dishes are "mandatory": each ends up in the plan or in "didn't fit" with a reason (`trip_too_short`, `no_place_for_dish`, `no_time`) |
+| Weather | one Open-Meteo request at generation (forecast up to 14 days, climate norm after); provider failure → climate norm plus a warning, never an error |
+| Budget | amount → segment by per-day thresholds; overspend over 15% adds a warning; KZT/USD/EUR/RUB converted with static rates |
+| Lodging | booked (address geocoded via Nominatim, per-night price per range), suggest/ignore (days start from the centre; price still counts) |
+| Top Almaty | `top_route` ignores steps 3–6 and picks places tagged `top` |
+| Anonymous trips | a trip exists without an account; the generate response carries a claim token (only its SHA-256 is stored). `Authorization: Trip <token>` reads/deletes it; "Save" signs in and claims it; after that the token is dead. Anyone else gets 404, not 403 |
+| Tokens | short-lived access JWT + rotating refresh token with reuse detection; the app refreshes 30 s early and shares one refresh between parallel requests |
+| Sign-in | Apple (nonce = SHA-256 of a raw nonce), Google ID token, e-mail 6-digit code (10 min, 5 attempts, 60 s cooldown); a verified e-mail links to an existing tourist account, never to staff |
+| Account deletion | `DELETE /v1/me` removes the user and everything they own in one transaction; the app also wipes the Keychain |
+| iOS networking | the generated client does the transport; trip payloads cross into the domain through their JSON form (private wire structs), requests are built as dictionaries and decoded into the generated types — no field-by-field copies to keep in sync |
+| Analytics | `onboarding_step`, `onboarding_skipped`, `route_requested`, `route_shown`, `route_saved` behind the existing `Analytics` protocol; server-side check with `python -m app.cli trip-funnel` |
+
+Open items after phase 2:
+
+- [ ] Analytics provider (PostHog vs TelemetryDeck) — events are logged to the console only.
+- [ ] LLM provider for "why this place today" — templates are used until it is chosen.
+- [ ] Google Sign-In: add the SDK + iOS client id and set `AppModel.googleProvider`; the button is hidden until then.
+- [ ] Apple token revocation on account deletion needs an Apple key (App Store review item).
+- [ ] OSRM service and Kazakhstan extract are not in docker-compose yet; set `OSRM_URL` in production.
+- [ ] Real e-mail delivery (SMTP credentials) and Apple/Google client ids in the production environment.
+- [ ] Offline cache of the current trip (phase 3, together with plan editing).
+- [ ] Measure a 7-day generation against OSRM on the real dataset (target about a minute).
+

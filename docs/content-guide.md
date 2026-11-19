@@ -27,7 +27,7 @@ listed at the end — fix their `match`/`near` in `places_seed.yaml` or set `osm
 | Visit duration | minutes a typical visit takes |
 | Altitude, remoteness | altitude for mountain places; remoteness 0 (city) … 1 (far from roads) |
 | Day trip | ticked for Charyn, Kolsai, Kaindy, Issyk — takes a whole day |
-| Tags | comma-separated: nature, city, food, history, nightlife, quiet, mountains, views, culture, shopping, family, sport, religion |
+| Tags | comma-separated: nature, city, food, history, nightlife, quiet, mountains, views, culture, shopping, family, sport, religion. Two special tags drive the route generator: `top` puts the place into the "Top Almaty" route, `overnight` marks day trips that need a night away (Kolsai, Kaindy) |
 | Photos | one per line: an S3 key like `places/medeu-1.jpg` (upload in MinIO console, bucket `jol`) or a full URL you have rights to |
 | Dishes | for restaurants and cafés: which of the onboarding dishes they serve |
 

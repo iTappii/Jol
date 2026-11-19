@@ -1,6 +1,9 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_SECRET = "change-me-local-only"
 
 
 class Settings(BaseSettings):
@@ -12,7 +15,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://jol:jol@localhost:5432/jol"
 
     # Admin (SQLAdmin) session signing key. Must be overridden outside local.
-    secret_key: str = "change-me-local-only"
+    secret_key: str = DEFAULT_SECRET
 
     # Background jobs (APScheduler). Off in tests.
     scheduler_enabled: bool = True
@@ -45,6 +48,44 @@ class Settings(BaseSettings):
 
     # Overpass API for the OSM import (run manually, needs network).
     overpass_url: str = "https://overpass-api.de/api/interpreter"
+
+    # --- phase 2: sign-in -------------------------------------------------------------------
+    access_token_minutes: int = 30
+    refresh_token_days: int = 60
+    email_code_minutes: int = 10
+    # Audience of Apple identity tokens = the app's bundle id.
+    apple_client_id: str = "kz.jol.app"
+    apple_jwks_url: str = "https://appleid.apple.com/auth/keys"
+    # Comma-separated OAuth client ids of the iOS app (Google Sign-In).
+    google_client_ids: str = ""
+    google_jwks_url: str = "https://www.googleapis.com/oauth2/v3/certs"
+    # "console" logs the code (local, staging without SMTP); "smtp" sends it.
+    email_sender: str = "console"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "JoL <no-reply@jol.kz>"
+
+    # --- phase 2: route generation ------------------------------------------------------------
+    open_meteo_url: str = "https://api.open-meteo.com/v1/forecast"
+    open_meteo_timeout_s: float = 5.0
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
+    nominatim_contact: str = "dev@jol.kz"  # goes into the User-Agent (OSM usage policy)
+    # Base URL of an OSRM server (Table API). Empty = straight-line estimates with a detour factor.
+    osrm_url: str = ""
+    osrm_timeout_s: float = 5.0
+    # auto = OR-Tools when installed, else the exact search; exact | ortools force one.
+    route_solver: str = "auto"
+    # Anonymous generation is open to the world: cap it per IP.
+    rate_limit_generate_per_minute: int = 10
+    rate_limit_auth_per_minute: int = 20
+
+    @model_validator(mode="after")
+    def _secret_must_be_set(self) -> "Settings":
+        if self.environment not in ("local", "test") and self.secret_key == DEFAULT_SECRET:
+            raise ValueError("SECRET_KEY must be set outside local/test environments")
+        return self
 
 
 @lru_cache
