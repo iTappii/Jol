@@ -88,6 +88,7 @@ struct ProfileView: View {
                 } label: {
                     Label { Text("profile.account", bundle: .module) } icon: { Image(systemName: "person.crop.circle") }
                 }
+                NotificationsRow()
                 Button { Task { await app.signOut() } } label: { Text("profile.sign_out", bundle: .module) }
                 Button(role: .destructive) { confirmDelete = true } label: {
                     Text("profile.delete.button", bundle: .module)

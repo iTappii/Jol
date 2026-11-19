@@ -11,6 +11,13 @@ struct TodayView: View {
         NavigationStack {
             if let day = app.todayDay {
                 DayPlanView(dayID: day.id)
+                    // "It rains now": looked at again every few minutes while the screen is open
+                    .task {
+                        while !Task.isCancelled {
+                            try? await Task.sleep(for: .seconds(300))
+                            await app.refreshProposals()
+                        }
+                    }
             } else {
                 EmptyStateView(
                     systemImage: "sun.max",

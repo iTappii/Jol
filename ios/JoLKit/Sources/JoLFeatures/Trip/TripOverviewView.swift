@@ -24,6 +24,9 @@ struct TripOverviewView: View {
                         .font(JoLFont.caption)
                         .foregroundStyle(JoLColor.ochre)
                 }
+                ForEach(app.proposals.planLevel) { proposal in
+                    ProposalCard(proposal: proposal) { app.presentedProposal = proposal }
+                }
                 BudgetSummaryCard(trip: trip)
                 ForEach(trip.warnings.filter { $0.day == nil }) { WarningBanner(text: $0.message) }
                 if let moveError { WarningBanner(text: moveError) }

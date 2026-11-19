@@ -106,3 +106,40 @@ Open items after phase 3:
 - [ ] Day-level edits online-only: add / replace / move / mode / segment / rebuild. Offline versions need a client-side planner and are not planned.
 - [ ] DB layer, migration 0004 and the API were verified in CI only; the move of a row between days relies on the deferred unique constraint on `(day_plan_id, position)`.
 - [ ] Phase-2 review items (overnight return, storm excursions) are untouched.
+
+
+## Phase 4 — weather and adapting the plan
+
+| Topic | Decision |
+|---|---|
+| Where weather is read | per **cell** = grid square (0.25°) × altitude band (400 m), see `cells` in `route_config.yaml`. The whole city is one cell; Medeu / BAO ~1600 m, Shymbulak ~2400 m, Kolsai and Charyn are their own. Open-Meteo is asked for the cell centre *with its altitude*, one batched request for all cells. A place without an altitude is read as the city |
+| Stored forecasts | `weather_cells` + `weather_snapshots` (latest `current` / `hourly` / `daily` per cell, replaced by each refresh; a failed refresh keeps the old one). Each trip day keeps the city weather in `weather` and the other cells' in `cell_weather` |
+| Weather score of a place | the §5 table by weather type, except places with a tag in `place_weather_overrides` (tag `rink` for Medeu: frost 1.0, clear 1.0, heat 0.0, storm 0.0). Every place is judged by its own cell |
+| Generator | scores by the place's own weather; a mountain trip is never put on a storm day (nowhere to go → "did not fit" with reason `bad_weather` and an `excursion_storm` warning); a filler below `fill_min_weather` (0.25) is not added even when the day is short of its pace (review items 2 and 3). Wished places are not filtered |
+| Jobs (APScheduler, Asia/Almaty) | current weather every 30 min → rain check; hourly forecast every 3 h; trip forecast daily 21:00 → write into trips → evaluate → push. One API container runs them: set `SCHEDULER_ENABLED=false` on other replicas |
+| Day reference | `day_plans.weather_score`: mean Weather score of the day's points when the plan was made, last edited, or the suggestion was declined; it only moves up while untouched ("ratchet"), so a day that slips little by little is still caught. NULL on trips made before phase 4: set on the first evaluation, never judged on it |
+| Trigger 1: swap | tomorrow's score fell by ≥ 0.3 against the reference **and** trading with another day with a forecast lifts the two days by ≥ 0.15 on average (`swap_drop`, `swap_min_gain`). Not for a day under way (any point visited / skipped), nor around an overnight trip; a mountain trip never lands on the first or last day. Each partner is tried on a copy of the plan (`dayedit.check_ops`) and only one that fits is offered |
+| Trigger 2: rain now | `current` weather at the next planned point's cell is rain / storm and the point is outdoors → up to 3 indoor places of the same kind within 20 minutes by taxi (≈ 5.7 km), open now, each verified by a trial re-plan. Reading older than 60 min is ignored. No push: it is a banner on Today. The suggestion disappears when the rain stops |
+| Trigger 3: storm | a mountain trip in the next 3 days with a storm at its cell: a swap with a clear day when one exists, otherwise a proposal to take it out (remove + rebuild the day). Also a plain trip warning (`excursion_storm`) either way. *Road closures are not covered: there is no data source* |
+| Proposals | `plan_proposals`: `proposed → accepted / declined / expired`. The plan changes **only** on accept, through the ordinary edit path (`swap_days` is a new edit op), so day versions, the "does not fit" rule and idempotency (`client_id = proposal-<id>`) are shared. A proposal expires after 48 h or at 10:00 of its day, and as soon as a day it names is edited (409 `proposal_stale`; answered or expired: 409 `proposal_gone`) |
+| Push | APNs over HTTP/2 with a provider token (`APNS_*`); without a key it only logs. Sent once per swap / storm proposal, to saved trips whose account has a token; a dead token is forgotten. Rain-now suggestions are not pushed. Token: `PUT/DELETE /v1/me/push-token`; a token that moves to another account leaves the old one |
+| Best time (weather part) | `GET /v1/places/{id}/best-time[?trip_id=]`: best open day by the place's Weather score (ties → earlier), best hours from the hourly forecast (3 days) inside opening hours, else an estimate (heat → early or late). Mountain places (≥ 1500 m or tag `mountains`) get warnings: storm, wind ≥ 12 m/s, cold ≤ −10 °C, rain / snow. Crowds join in phase 5 |
+| Metric | `python -m app.cli proposal-stats`: accepted ÷ answered (expired counts as not accepted); target ≥ 30% (SSOT §11). The app also sends `proposal_shown` / `proposal_accepted` / `proposal_declined` / `push_opened` |
+| Test forecasts | `WEATHER_OVERRIDE_FILE` (never in production): YAML with `daily: {"2026-11-21": rain}`, `current: rain`, and per cell `by_cell: {"43.25:77.00:2400": {daily: {...}, current: storm}}`. `python -m app.cli weather-refresh daily` then `weather-evaluate` runs the 21:00 job by hand |
+| iOS | `ProposalSheet` ("поменять дни" with both days and their weather, "оставить как есть"), cards on the trip overview, a rain banner in the slot of the Today screen (accept the first indoor place or look at the others), notification primer once after the trip is saved (then the system prompt; a row in Profile for later), push tap → Trip tab → the suggestion, "Лучшее время для визита" in the place card |
+
+Fixed on the way (found while building phase 4, both from phase 3):
+
+- Replacing a point never saved the new place: `_store` kept the old `place_id` of the row. Now written, with a test.
+- The iOS app sent **no `Authorization` header** for plan edits and replacements, so a real server answered 404 (the edit calls were missing from `SessionManager.authorization`). Now sent: claim token for an anonymous trip, account token otherwise.
+
+Open items after phase 4:
+
+- [ ] APNs: enable Push Notifications on the App ID, create the key, set `APNS_*` on the server; the `aps-environment` entitlement is in `project.yml` (development; Xcode switches it for App Store builds). **No push was sent to a real device.**
+- [ ] Nothing was looked at on a device or in the simulator: the screens are checked by compiling and by unit tests only. The wire format was checked by decoding the server's own JSON with the Swift structs.
+- [ ] Open-Meteo accuracy in the mountains (SSOT: check on the pilot) and the cell grid (0.25° / 400 m) are hypotheses.
+- [ ] Road closures (SSOT §5 "закрытие дороги") need a data source or a manual flag in the admin.
+- [ ] Review item 1 (return from an overnight trip) is still open: not a weather matter.
+- [ ] Place altitudes: `altitude_m` must be filled for every mountain place (OSM `ele` is imported when present), otherwise it is read as the city.
+- [ ] "Лучшее время" shows the weather only; crowds in phase 5.
+- [ ] Suggestions are not cached on the device: without a connection there are none (the plan itself still opens).

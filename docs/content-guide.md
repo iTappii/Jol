@@ -25,9 +25,9 @@ listed at the end — fix their `match`/`near` in `places_seed.yaml` or set `osm
 | Avg check, entry price | ₸ per person; entry 0 = free |
 | Opening hours | OSM syntax: `Mo-Fr 09:00-18:00; Sa,Su 10:00-16:00`, `Tu-Su 10:00-19:00; Mo off`, `24/7` |
 | Visit duration | minutes a typical visit takes |
-| Altitude, remoteness | altitude for mountain places; remoteness 0 (city) … 1 (far from roads) |
+| Altitude, remoteness | altitude for mountain places; remoteness 0 (city) … 1 (far from roads). **Altitude decides which weather the place is judged by** (phase 4): the forecast is read per grid square and 400 m altitude band, so Medeu (~1700 m) and Shymbulak (~2300 m) get their own forecast, not the city's. A mountain place without an altitude is treated as the city. At 1500 m and above, or with the tag `mountains`, the card shows mountain safety warnings |
 | Day trip | ticked for Charyn, Kolsai, Kaindy, Issyk — takes a whole day |
-| Tags | comma-separated: nature, city, food, history, nightlife, quiet, mountains, views, culture, shopping, family, sport, religion. Two special tags drive the route generator: `top` puts the place into the "Top Almaty" route, `overnight` marks day trips that need a night away (Kolsai, Kaindy) |
+| Tags | comma-separated: nature, city, food, history, nightlife, quiet, mountains, views, culture, shopping, family, sport, religion. Special tags drive the route generator: `top` puts the place into the "Top Almaty" route, `overnight` marks day trips that need a night away (Kolsai, Kaindy), `rink` gives the place the ice-rink weather table (frost is good, heat and storm close it: Medeu) |
 | Photos | one per line: an S3 key like `places/medeu-1.jpg` (upload in MinIO console, bucket `jol`) or a full URL you have rights to |
 | Dishes | for restaurants and cafés: which of the onboarding dishes they serve |
 
