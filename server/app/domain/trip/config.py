@@ -140,6 +140,19 @@ class Alternatives(_Strict):
     food_radius_km: float
 
 
+class Editing(_Strict):
+    replacement_count: int
+    replacement_pool: int
+    replacement_radius_km: float
+
+
+class Directions(_Strict):
+    stop_walk_m: int
+    transit_wait_min: int
+    transit_max_km: float
+    path_max_points: int
+
+
 class RouteConfig(_Strict):
     scoring: Scoring
     style_tags: dict[str, list[str]]
@@ -151,6 +164,8 @@ class RouteConfig(_Strict):
     food: Food
     budget: BudgetRules
     alternatives: Alternatives
+    editing: Editing
+    directions: Directions
 
     @model_validator(mode="after")
     def _complete(self) -> "RouteConfig":

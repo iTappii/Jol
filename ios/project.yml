@@ -70,6 +70,7 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         LSApplicationQueriesSchemes: [comgooglemaps, dgis]
+        NSLocationWhenInUseUsageDescription: JoL uses your location only when you ask how to get from where you are to a place.
 
 schemes:
   JoL:

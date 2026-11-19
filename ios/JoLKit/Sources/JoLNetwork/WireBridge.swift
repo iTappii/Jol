@@ -102,6 +102,8 @@ struct WireWeather: Decodable {
 
 struct WireDay: Decodable {
     let id: Int
+    let version: Int
+    let dayMode: String?
     let index: Int
     let date: String?
     let themeLabel: String
@@ -179,7 +181,8 @@ extension WireDay {
             weather: TripWeather(source: weather.source, condition: weather.condition,
                                  tempMin: weather.tMin, tempMax: weather.tMax),
             spendKZT: spendKzt, lodgingKZT: lodgingKzt, totalKZT: totalKzt,
-            items: items.map(\.domain)
+            items: items.map(\.domain), version: version,
+            dayMode: dayMode.flatMap(TravelMode.init(rawValue:))
         )
     }
 }
@@ -241,5 +244,73 @@ struct WireSession: Decodable {
     var domain: AuthSession {
         AuthSession(accessToken: accessToken, refreshToken: refreshToken,
                     expiresAt: Date().addingTimeInterval(TimeInterval(expiresIn)), user: user.domain)
+    }
+}
+
+// MARK: - Phase 3
+
+struct WireProblem: Decodable {
+    let code: String?
+    let detail: String?
+}
+
+struct WireReplacement: Decodable {
+    let place: WirePlace
+    let costKzt: Int
+    let costDeltaKzt: Int
+    let distanceM: Int
+    let sameCategory: Bool
+}
+
+struct WireReplacementList: Decodable {
+    let items: [WireReplacement]
+}
+
+struct WireStep: Decodable {
+    let kind: String
+    let minutes: Int
+    let distanceM: Int
+    let line: String?
+    let fromStop: String?
+    let toStop: String?
+    let stops: Int?
+    let headsign: String?
+}
+
+struct WireOption: Decodable {
+    let mode: String
+    let minutes: Int
+    let costKzt: Int
+}
+
+struct WirePoint: Decodable {
+    let lat: Double
+    let lon: Double
+}
+
+struct WireDirections: Decodable {
+    let mode: String
+    let minutes: Int
+    let distanceM: Int
+    let costKzt: Int
+    let estimated: Bool
+    let steps: [WireStep]
+    let path: [WirePoint]
+    let options: [WireOption]
+    let advice: String?
+
+    var domain: Directions {
+        Directions(
+            mode: TravelMode(rawValue: mode) ?? .walk, minutes: minutes, distanceMeters: distanceM,
+            costKZT: costKzt, estimated: estimated,
+            steps: steps.enumerated().map { index, step in
+                DirectionStep(id: index, kind: step.kind, minutes: step.minutes, distanceMeters: step.distanceM,
+                              line: step.line, headsign: step.headsign, fromStop: step.fromStop,
+                              toStop: step.toStop, stops: step.stops)
+            },
+            path: path.map { Coordinate(latitude: $0.lat, longitude: $0.lon) },
+            options: options.map { DirectionOption(mode: $0.mode, minutes: $0.minutes, costKZT: $0.costKzt) },
+            advice: advice
+        )
     }
 }

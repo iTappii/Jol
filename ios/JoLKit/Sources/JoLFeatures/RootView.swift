@@ -34,21 +34,7 @@ public struct RootView: View {
         .environment(\.locale, app.profile.language.locale)
         .task { await app.loadConfig() }
         .task { await app.restore() }
-    }
-}
-
-struct TodayView: View {
-    var body: some View {
-        NavigationStack {
-            EmptyStateView(
-                systemImage: "sun.max",
-                title: "today.empty.title",
-                message: "today.empty.message",
-                bundle: .module
-            )
-            .jolScreenBackground()
-            .navigationTitle(Text("tab.today", bundle: .module))
-        }
+        .task { app.startSync() }
     }
 }
 

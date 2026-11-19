@@ -81,3 +81,28 @@ Open items after phase 2:
 - [ ] Offline cache of the current trip (phase 3, together with plan editing).
 - [ ] Measure a 7-day generation against OSRM on the real dataset (target about a minute).
 
+
+## Phase 3 — today's plan, moving around, offline
+
+| Topic | Decision |
+|---|---|
+| Edits | `POST /v1/trips/{id}/edits`: replace, remove, add, move between days, change a day's segment, rebuild a day, per-leg / per-day transport mode, visited / skipped marks. One batch is all-or-nothing and answers with the whole trip |
+| Versions | every plan-changing edit bumps the day's `version`; the batch names the version it was made on (409 `version_conflict` otherwise, nothing applied). Marks need no version: they commute with everything |
+| Idempotency | `client_id` per batch (table `plan_edits`); a retry is answered with the current plan |
+| Re-planning | the day is re-planned by the same pure generator with the tourist's points fixed (`domain/trip/dayedit.py`); a day that no longer fits is refused with `does_not_fit` instead of silently dropping a point |
+| Replacements | up to 3 places of the same kind within 5 km, ranked by category match and score, each verified by a trial re-plan of the day |
+| Travel modes | chosen per leg or per day; cost is counted in the day's transport expenses and the budget warnings are recomputed |
+| Directions | `GET /v1/directions`: OSRM (walk / car), Valhalla (transit). Without a router the answer is an estimate and says so (`estimated`, "время примерное"). Far places (Charyn, Kolsai) get tour / transfer / taxi options instead of a bus |
+| OSRM profiles | one profile per instance: `OSRM_URL` car, `OSRM_FOOT_URL` foot. Phase 2 used one URL for both, which made walking times wrong; walking is now estimated when no foot instance exists |
+| Offline | the app keeps the trip (without the claim token) in SwiftData and opens it with no network. Only marks and removals are accepted offline (no routing needed); they are applied locally, queued as one batch with the day versions seen, and sent when the connection returns. Conflict → the plan is reloaded and the tourist is told. Everything that needs routing says so and waits for the network |
+| Location | "when in use" is requested the first time the tourist taps "from here" |
+| Metric | `point_visited` (with `offline`), `plan_edited`, `directions_opened`, `edits_synced` |
+
+Open items after phase 3:
+
+- [ ] GTFS feed for Almaty and Valhalla tiles: transit gives route numbers and stops only when Valhalla has them; otherwise it is an estimate.
+- [ ] Direct-route finder from OSM route relations as a Valhalla fallback.
+- [ ] OSRM (car, foot) and Valhalla are configured by env only; no docker-compose profile yet and nothing was run against real extracts.
+- [ ] Day-level edits online-only: add / replace / move / mode / segment / rebuild. Offline versions need a client-side planner and are not planned.
+- [ ] DB layer, migration 0004 and the API were verified in CI only; the move of a row between days relies on the deferred unique constraint on `(day_plan_id, position)`.
+- [ ] Phase-2 review items (overnight return, storm excursions) are untouched.

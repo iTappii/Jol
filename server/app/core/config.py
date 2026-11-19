@@ -74,12 +74,21 @@ class Settings(BaseSettings):
     nominatim_contact: str = "dev@jol.kz"  # goes into the User-Agent (OSM usage policy)
     # Base URL of an OSRM server (Table API). Empty = straight-line estimates with a detour factor.
     osrm_url: str = ""
+    # osrm-routed ignores the profile in the URL: the profile is baked into the data it serves, so
+    # driving and walking need two instances. Empty = no walking data (walking is estimated).
+    osrm_foot_url: str = ""
     osrm_timeout_s: float = 5.0
     # auto = OR-Tools when installed, else the exact search; exact | ortools force one.
     route_solver: str = "auto"
     # Anonymous generation is open to the world: cap it per IP.
     rate_limit_generate_per_minute: int = 10
     rate_limit_auth_per_minute: int = 20
+
+    # --- phase 3: "how to get there" -------------------------------------------------------------
+    # Valhalla with transit tiles (GTFS). Empty = public transport is estimated, not routed.
+    valhalla_url: str = ""
+    valhalla_timeout_s: float = 8.0
+    rate_limit_directions_per_minute: int = 60
 
     @model_validator(mode="after")
     def _secret_must_be_set(self) -> "Settings":

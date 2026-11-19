@@ -125,3 +125,17 @@ budget:
 alternatives:
   radius_km: 3.0
   food_radius_km: 1.5
+
+# Phase 3: editing a day's plan (SSOT §4 "Действия пользователя с маршрутом").
+editing:
+  replacement_count: 3        # alternatives shown on "replace this point"
+  replacement_pool: 8         # candidates tried (each one is re-planned) to find that many
+  replacement_radius_km: 5.0  # a replacement must be this close to the point it replaces
+
+# Phase 3: "how to get there" (SSOT §7). Used when no transit router (Valhalla + GTFS) is
+# configured, and for the cost/time of tours and transfers.
+directions:
+  stop_walk_m: 350            # assumed walk to and from a stop when stops are unknown
+  transit_wait_min: 6         # average wait for a bus
+  transit_max_km: 25          # beyond this there is no city public transport: tour / transfer / taxi
+  path_max_points: 80         # map line is thinned to this many points
