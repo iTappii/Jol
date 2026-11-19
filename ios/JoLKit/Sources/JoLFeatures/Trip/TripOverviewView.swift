@@ -1,6 +1,7 @@
 import JoLDomain
 import JoLUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// "Trip overview" (SSOT §10): day cards (date, weather, theme, spend), budget summary,
 /// the "didn't fit" list and the Save button that opens the sign-in sheet.
@@ -12,6 +13,8 @@ struct TripOverviewView: View {
     @State private var showLogin = false
     @State private var isSaving = false
     @State private var saveFailed = false
+    @State private var openDay: Int?
+    @State private var moveError: String?
 
     var body: some View {
         ScrollView {
@@ -23,19 +26,18 @@ struct TripOverviewView: View {
                 }
                 BudgetSummaryCard(trip: trip)
                 ForEach(trip.warnings.filter { $0.day == nil }) { WarningBanner(text: $0.message) }
+                if let moveError { WarningBanner(text: moveError) }
                 ForEach(trip.days) { day in
-                    NavigationLink {
-                        TripDayView(day: day, warnings: trip.warnings.filter { $0.day == day.index })
-                    } label: {
-                        DayCard(day: day)
-                    }
-                    .buttonStyle(.plain)
+                    DayCard(day: day, onOpen: { openDay = day.id }, onDrop: { dragged in
+                        move(dragged, to: day)
+                    })
                 }
                 if !trip.unplaced.isEmpty { UnplacedSection(wishes: trip.unplaced) }
             }
             .padding(.horizontal, JoLSpacing.edge)
             .padding(.vertical, JoLSpacing.m)
         }
+        .navigationDestination(item: $openDay) { DayPlanView(dayID: $0) }
         .safeAreaInset(edge: .bottom) { saveBar }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -76,6 +78,24 @@ struct TripOverviewView: View {
         .padding(.horizontal, JoLSpacing.edge)
         .padding(.vertical, JoLSpacing.s)
         .background(JoLColor.background)
+    }
+
+    /// A point dragged onto another day's card: it is planned in there, the old day closes the gap.
+    private func move(_ dragged: DraggedItem, to day: TripDay) -> Bool {
+        guard dragged.dayID != day.id else { return false }
+        Task {
+            do {
+                moveError = nil
+                try await app.apply(.move(item: dragged.itemID, from: dragged.dayID, to: day.id))
+            } catch EditFailure.rejected(let message) {
+                moveError = message
+            } catch EditFailure.conflict {
+                moveError = String(localized: "edit.error.conflict", bundle: .module)
+            } catch {
+                moveError = String(localized: "edit.error.offline", bundle: .module)
+            }
+        }
+        return true
     }
 
     /// Sign-in is asked for only here, after the route was shown.
@@ -160,9 +180,22 @@ struct WeatherIcon: View {
     }
 }
 
+/// What is carried when a point is dragged between days.
+struct DraggedItem: Codable, Transferable {
+    let itemID: Int
+    let dayID: Int
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: .json)
+    }
+}
+
 private struct DayCard: View {
     @Environment(AppModel.self) private var app
     let day: TripDay
+    let onOpen: () -> Void
+    let onDrop: (DraggedItem) -> Bool
+    @State private var targeted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: JoLSpacing.s) {
@@ -188,10 +221,29 @@ private struct DayCard: View {
                 Spacer()
                 Text(verbatim: app.priceFormatter.format(kzt: day.totalKZT)).font(JoLFont.bodyStrong)
             }
+            // Hold a point and drop it on another day's card to move it there.
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(day.items.filter { $0.status == .planned }) { item in
+                    Label { Text(verbatim: item.place.name).font(JoLFont.caption) } icon: {
+                        Image(systemName: item.kind == .meal ? "fork.knife" : "mappin")
+                    }
+                    .foregroundStyle(JoLColor.textSecondary)
+                    .draggable(DraggedItem(itemID: item.id, dayID: day.id))
+                }
+            }
         }
         .foregroundStyle(JoLColor.text)
         .padding(JoLSpacing.m)
         .jolCard()
+        .overlay(
+            RoundedRectangle(cornerRadius: JoLRadius.card, style: .continuous)
+                .stroke(targeted ? JoLColor.accent : .clear, lineWidth: 2)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpen)
+        .dropDestination(for: DraggedItem.self) { items, _ in
+            items.first.map(onDrop) ?? false
+        } isTargeted: { targeted = $0 }
     }
 
     @ViewBuilder
@@ -227,93 +279,5 @@ private struct UnplacedSection: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(JoLSpacing.m)
         .jolCard()
-    }
-}
-
-// MARK: - Day
-
-/// A day's timeline: time, place, why it is here today, and the transfer to the next stop.
-/// Editing, the map and "how to get there" arrive in phase 3.
-struct TripDayView: View {
-    let day: TripDay
-    let warnings: [TripWarning]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: JoLSpacing.m) {
-                Text(verbatim: day.themeLabel).font(JoLFont.body).foregroundStyle(JoLColor.textSecondary)
-                ForEach(warnings) { WarningBanner(text: $0.message) }
-                ForEach(day.items) { item in
-                    ItemRow(item: item)
-                    if let leg = item.legToNext { LegRow(leg: leg) }
-                }
-            }
-            .padding(JoLSpacing.edge)
-        }
-        .jolScreenBackground()
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var title: Text {
-        if let date = day.parsedDate {
-            return Text(date, format: .dateTime.weekday(.wide).day().month(.abbreviated))
-        }
-        return Text("trip.day.number \(day.index + 1)", bundle: .module)
-    }
-}
-
-private struct ItemRow: View {
-    @Environment(AppModel.self) private var app
-    let item: TripItem
-
-    var body: some View {
-        HStack(alignment: .top, spacing: JoLSpacing.m) {
-            Text(verbatim: TimeFormat.clock(item.startMinute))
-                .font(JoLFont.text(15, weight: .bold))
-                .monospacedDigit()
-                .frame(width: 52, alignment: .leading)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Image(systemName: item.kind == .meal ? "fork.knife" : "mappin.circle.fill")
-                        .foregroundStyle(JoLColor.accent)
-                    Text(verbatim: item.place.name).font(JoLFont.bodyStrong)
-                }
-                Text(verbatim: item.reason).font(JoLFont.caption).foregroundStyle(JoLColor.textSecondary)
-                HStack(spacing: JoLSpacing.s) {
-                    Text("trip.item.until \(TimeFormat.clock(item.endMinute))", bundle: .module)
-                    if item.costKZT > 0 { Text(verbatim: app.priceFormatter.format(kzt: item.costKZT)) }
-                }
-                .font(JoLFont.caption)
-                .foregroundStyle(JoLColor.textSecondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(JoLSpacing.m)
-        .jolCard()
-    }
-}
-
-private struct LegRow: View {
-    let leg: TripLeg
-
-    var body: some View {
-        HStack(spacing: JoLSpacing.s) {
-            Image(systemName: symbol)
-            Text("trip.leg.minutes \(leg.minutes)", bundle: .module)
-            Text("trip.leg.approximate", bundle: .module)
-        }
-        .font(JoLFont.caption)
-        .foregroundStyle(JoLColor.textSecondary)
-        .padding(.leading, 68)
-    }
-
-    private var symbol: String {
-        switch leg.mode {
-        case .walk: "figure.walk"
-        case .transit: "bus"
-        case .taxi, .car: "car"
-        case .transfer: "car.side"
-        }
     }
 }

@@ -42,6 +42,13 @@ from app.domain.trip.types import (
 MEALS = ("lunch", "dinner")
 
 
+BASE = "base"  # leg key of the stay; places are keyed by their id: "base>12", "12>15", "15>base"
+
+
+def leg_key(a: str, b: str) -> str:
+    return f"{a}>{b}"
+
+
 @dataclass
 class _Pick:
     place: PlaceInfo
@@ -49,6 +56,9 @@ class _Pick:
     reason: Reason
     meal: str | None = None
     dish_id: int | None = None  # the wished dish this meal fulfils
+    #: A point already visited (or skipped) today: it stays exactly as it was and is not
+    #: re-planned (phase 3, editing a day that is under way).
+    fixed: PlannedItem | None = None
 
 
 @dataclass
@@ -64,6 +74,10 @@ class _Day:
     meals: list[_Pick] = field(default_factory=list)
     excursion: PlaceInfo | None = None
     overnight: bool = False
+    # Day under way: the rest of the day starts where and when the last fixed point ended.
+    origin: Point | None = None
+    origin_key: str | None = None
+    solve_from: int | None = None
 
     @property
     def weekday(self) -> int | None:
@@ -135,6 +149,10 @@ class _Planner:
         self.fulfilled_places: set[int] = set()
         self.fulfilled_dishes: set[int] = set()
         self._score_cache: dict[tuple[int, str], float] = {}
+        # The tourist's own transport choices (phase 3): one mode for the whole day and/or for
+        # single legs, keyed "base>12" / "12>15" / "15>base" so they survive re-ordering.
+        self.day_mode: Mode | None = None
+        self.leg_modes: dict[str, Mode] = {}
         self.days = self._init_days(weather)
 
     # -- setup -----------------------------------------------------------------------------------
@@ -449,8 +467,11 @@ class _Planner:
 
     # -- 7: order each day ----------------------------------------------------------------------
 
+    def _forced_mode(self, a: str, b: str) -> Mode | None:
+        return self.leg_modes.get(leg_key(a, b)) or self.day_mode
+
     def _nodes(self, day: _Day) -> tuple[list[_Pick], list[Node]]:
-        picks = [*day.sights, *day.meals]
+        picks = [p for p in (*day.sights, *day.meals) if p.fixed is None]
         nodes = []
         for pk in picks:
             if pk.meal:
@@ -472,24 +493,37 @@ class _Planner:
 
     def _solve(self, day: _Day) -> tuple[list[_Pick], Solution]:
         picks, nodes = self._nodes(day)
-        self.travel.metrics.prefetch([day.base, *(pk.place.point for pk in picks)])
+        origin = day.origin or day.base
+        self.travel.metrics.prefetch([day.base, origin, *(pk.place.point for pk in picks)])
 
-        def point(i: int) -> Point:
-            return day.base if i == DEPOT else picks[i].place.point
+        # DEPOT is the stay when it is the end of the day, and the last fixed point (or the stay)
+        # when it is the start: only the first leg differs.
+        def point(i: int, *, end: bool = False) -> Point:
+            if i == DEPOT:
+                return day.base if end else origin
+            return picks[i].place.point
+
+        def key(i: int, *, end: bool = False) -> str:
+            if i == DEPOT:
+                return BASE if end else (day.origin_key or BASE)
+            return str(picks[i].place.id)
 
         cache: dict[tuple[int, int], int] = {}
 
         def travel(i: int, j: int) -> int:
             if (i, j) not in cache:
                 cache[i, j] = self.travel.minutes_between(
-                    point(i), point(j), excursion_day=day.is_excursion
+                    point(i),
+                    point(j, end=True),
+                    excursion_day=day.is_excursion,
+                    mode=self._forced_mode(key(i), key(j, end=True)),
                 )
             return cache[i, j]
 
         sol = solve_day(
             nodes,
             travel,
-            day.start_min,
+            day.solve_from if day.solve_from is not None else day.start_min,
             day.end_min,
             ignore_return=day.overnight,
             backend=self.solver,
@@ -547,7 +581,10 @@ class _Planner:
 
     def _build_day(self, day: _Day, picks: list[_Pick], sol: Solution) -> PlannedDay:
         t, cfg = self.trip, self.cfg
-        items: list[PlannedItem] = []
+        items: list[PlannedItem] = sorted(
+            (pk.fixed for pk in (*day.sights, *day.meals) if pk.fixed is not None),
+            key=lambda i: i.start_min,
+        )
         for k, start in zip(sol.order, sol.starts, strict=True):
             pk = picks[k]
             p = pk.place
@@ -575,8 +612,15 @@ class _Planner:
         points = [self.by_id[i.place_id].point for i in items]
         legs: list[Leg] = []
         chain = [day.base, *points, day.base]
-        for a, b in zip(chain, chain[1:], strict=False):
-            legs.append(self.travel.leg(a, b, excursion_day=day.is_excursion))
+        keys = [BASE, *(str(i.place_id) for i in items), BASE]
+        for (a, b), (ka, kb) in zip(
+            zip(chain, chain[1:], strict=False), zip(keys, keys[1:], strict=False), strict=False
+        ):
+            legs.append(
+                self.travel.leg(
+                    a, b, excursion_day=day.is_excursion, mode=self._forced_mode(ka, kb)
+                )
+            )
         if day.overnight and legs:
             legs = legs[:-1]  # the way back happens the next day
 
@@ -689,27 +733,35 @@ class _Planner:
             self._build_day(d, picks, sol)
             for d, (picks, sol) in zip(self.days, solved, strict=True)
         ]
-        budget = self.trip.daily_budget_kzt
-        if budget:
-            limit = budget * (1 + self.cfg.budget.overspend_warn_pct / 100)
-            for d in days:
-                if d.spend_kzt > limit:
-                    self.warnings.append(
-                        Warning(
-                            "day_over_budget",
-                            {"day": d.index, "spend_kzt": d.spend_kzt, "budget_kzt": budget},
-                        )
-                    )
-            total = sum(d.spend_kzt for d in days)
-            if total > limit * len(days):
-                self.warnings.append(
-                    Warning(
-                        "trip_over_budget", {"spend_kzt": total, "budget_kzt": budget * len(days)}
-                    )
-                )
+        spends = [(d.index, d.spend_kzt) for d in days]
+        self.warnings.extend(budget_warnings(spends, self.trip.daily_budget_kzt, self.cfg))
         return PlanResult(
             days, self.unplaced, self.warnings, self.fulfilled_places, self.fulfilled_dishes
         )
+
+
+def budget_warnings(
+    spends: list[tuple[int, int]], daily_budget_kzt: int | None, cfg: RouteConfig
+) -> list[Warning]:
+    """SSOT §4 step 9: warn when a day, or the whole plan, is over the budget by more than 15%.
+    `spends` is (day index, entries + food + transport) per day."""
+    if not daily_budget_kzt:
+        return []
+    limit = daily_budget_kzt * (1 + cfg.budget.overspend_warn_pct / 100)
+    out = [
+        Warning("day_over_budget", {"day": i, "spend_kzt": s, "budget_kzt": daily_budget_kzt})
+        for i, s in spends
+        if s > limit
+    ]
+    total = sum(s for _, s in spends)
+    if total > limit * len(spends):
+        out.append(
+            Warning(
+                "trip_over_budget",
+                {"spend_kzt": total, "budget_kzt": daily_budget_kzt * len(spends)},
+            )
+        )
+    return out
 
 
 def generate_plan(

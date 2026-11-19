@@ -49,7 +49,10 @@ struct PlaceDetailView: View {
             }
             .jolScreenBackground()
             .safeAreaInset(edge: .bottom) {
-                NavigatorButton(place: summary)
+                VStack(spacing: JoLSpacing.xs) {
+                    if let trip = app.trip { AddToPlanMenu(place: summary, trip: trip) }
+                    NavigatorButton(place: summary)
+                }
                     .padding(.horizontal, JoLSpacing.edge)
                     .padding(.vertical, JoLSpacing.s)
                     .background(JoLColor.background.opacity(0.96))

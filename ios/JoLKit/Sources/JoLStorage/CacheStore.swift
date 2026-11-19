@@ -16,7 +16,7 @@ final class CachedEntry {
 }
 
 /// SwiftData cache so the map pins and opened cards survive without network (SSOT §10).
-/// Phase 3 adds typed models for the trip plan and an edit queue next to this.
+/// Phase 3 keeps the trip plan and the queue of offline edits in it too (JSON per key).
 @MainActor
 public final class CacheStore {
     private let container: ModelContainer
@@ -46,6 +46,14 @@ public final class CacheStore {
             context.insert(CachedEntry(key: key, payload: data))
         }
         try? context.save()
+    }
+
+    public func remove(key: String) {
+        let descriptor = FetchDescriptor<CachedEntry>(predicate: #Predicate { $0.key == key })
+        if let existing = try? context.fetch(descriptor) {
+            for entry in existing { context.delete(entry) }
+            try? context.save()
+        }
     }
 
     public func load<T: Decodable>(_ type: T.Type, key: String) -> (value: T, updatedAt: Date)? {

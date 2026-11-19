@@ -3,6 +3,7 @@ import JoLDomain
 import JoLMap
 import JoLNetwork
 import JoLStorage
+import Network
 import Observation
 import OSLog
 
@@ -16,12 +17,20 @@ public final class AppModel {
     public let repository: PlacesRepository
     public let offlineMap: OfflineMapManager
     public let sessions: SessionManager
+    private let cache: CacheStore
 
     /// Signed-in account (nil = anonymous). Sign-in is only ever asked for when saving a trip.
     public private(set) var account: UserAccount?
     /// The trip shown in the Trip tab; restored from the server on launch.
     public private(set) var trip: Trip?
     public private(set) var isRestoringTrip = false
+    /// Edits made without a connection, waiting to reach the server (phase 3).
+    public private(set) var pending = PendingEdits()
+    public private(set) var isOnline = true
+    /// Set when a queued edit could not be applied; shown once, then cleared by the screen.
+    public var syncNotice: SyncNotice?
+    private var isFlushing = false
+    private var monitor: NWPathMonitor?
     /// Set by the app target once the Google SDK is configured (open item).
     public var googleProvider: (any GoogleIDTokenProvider)?
 
@@ -37,6 +46,7 @@ public final class AppModel {
         self.api = api
         self.sessions = sessions
         self.defaults = defaults
+        self.cache = cache
         self.profile = profile
         self.analytics = analytics
         self.repository = PlacesRepository(api: api, cache: cache)
@@ -85,13 +95,147 @@ public final class AppModel {
         guard trip == nil, let id = defaults.string(forKey: Self.lastTripKey) else { return }
         isRestoringTrip = true
         defer { isRestoringTrip = false }
+        // Edits made offline last time come first: the server does not know them yet.
+        if let queued = cache.load(PendingEdits.self, key: Self.pendingKey(id))?.value, !queued.isEmpty,
+           let cached = cache.load(Trip.self, key: Self.tripKey(id))?.value {
+            pending = queued
+            trip = cached
+            await flushEdits()
+            return
+        }
         do {
-            trip = try await api.trip(id: id)
+            adopt(try await api.trip(id: id))
         } catch APIError.notFound {
             defaults.removeObject(forKey: Self.lastTripKey)
         } catch {
             Self.log.error("could not restore trip: \(error.localizedDescription, privacy: .public)")
+            // No connection: the plan, place cards and the map still open from the cache.
+            if let cached = cache.load(Trip.self, key: Self.tripKey(id))?.value {
+                trip = cached
+                isOnline = false
+            }
         }
+    }
+
+    // MARK: - Plan today and edits (phase 3)
+
+    private static func tripKey(_ id: String) -> String { "trip.plan.\(id)" }
+    private static func pendingKey(_ id: String) -> String { "trip.pending.\(id)" }
+
+    /// Shows `new` as the current trip and keeps a copy for offline use.
+    private func adopt(_ new: Trip?) {
+        trip = new
+        persist()
+    }
+
+    private func persist() {
+        guard let trip else { return }
+        cache.save(trip.withoutClaimToken(), key: Self.tripKey(trip.id))
+        cache.save(pending, key: Self.pendingKey(trip.id))
+    }
+
+    /// The day the "Today" tab shows: today's date, else the first day that still has open points.
+    public var todayDay: TripDay? {
+        guard let trip else { return nil }
+        let today = TripDraft.isoDay.string(from: Date())
+        if let day = trip.days.first(where: { $0.date == today }) { return day }
+        if trip.days.contains(where: { $0.date != nil }) { return nil }
+        return trip.days.first { $0.items.contains { $0.status == .planned } } ?? trip.days.first
+    }
+
+    /// Watches the connection; when it comes back, queued edits are sent.
+    public func startSync() {
+        guard monitor == nil else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let online = path.status == .satisfied
+            Task { @MainActor in
+                guard let self else { return }
+                self.isOnline = online
+                if online { await self.flushEdits() }
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "kz.jol.network"))
+        self.monitor = monitor
+    }
+
+    /// Applies one edit. Marks and removals work offline (applied here, queued); everything that
+    /// needs routing or re-planning needs the server and throws `EditFailure.offline` without it.
+    public func apply(_ op: PlanEditOp) async throws {
+        guard let current = trip else { return }
+        analytics.track(.planEdited(op.kind))
+        if op.kind == .setStatus, op.status == .visited,
+           let item = current.days.flatMap(\.items).first(where: { $0.id == op.itemID }) {
+            analytics.track(.pointVisited(placeID: item.place.id, offline: !isOnline))
+        }
+        if op.worksOffline {
+            pending.append(op, on: current)
+            trip = current.applyingLocally(op)
+            persist()
+            await flushEdits()
+            return
+        }
+        await flushEdits()
+        guard pending.isEmpty, let latest = trip else { throw EditFailure.offline }
+        let outcome: EditOutcome
+        do {
+            outcome = try await api.edit(
+                tripID: latest.id, clientID: UUID().uuidString, ops: [op],
+                baseVersions: Dictionary(op.touchedDays.compactMap { id in
+                    latest.days.first { $0.id == id }.map { (id, $0.version) }
+                }, uniquingKeysWith: { first, _ in first }))
+        } catch let error as APIError {
+            throw error
+        } catch {
+            throw EditFailure.offline
+        }
+        switch outcome {
+        case .applied(let updated):
+            adopt(updated)
+        case .versionConflict:
+            await refreshTrip()
+            throw EditFailure.conflict
+        case .rejected(_, let message):
+            throw EditFailure.rejected(message)
+        }
+    }
+
+    /// Sends the queued edits as one batch; on any failure to reach the server they stay queued.
+    public func flushEdits() async {
+        guard !isFlushing, let current = trip, !pending.isEmpty else { return }
+        isFlushing = true
+        defer { isFlushing = false }
+        let batch = pending
+        do {
+            let outcome = try await api.edit(tripID: current.id, clientID: batch.clientID, ops: batch.ops,
+                                             baseVersions: batch.baseVersions)
+            switch outcome {
+            case .applied(let updated):
+                pending.acknowledge(batch.ops.count, on: updated)
+                var shown = updated
+                for op in pending.ops { shown = shown.applyingLocally(op) }
+                trip = shown
+                analytics.track(.editsSynced(count: batch.ops.count))
+            case .versionConflict:
+                pending = PendingEdits()
+                await refreshTrip()
+                syncNotice = .conflict
+            case .rejected(_, let message):
+                pending = PendingEdits()
+                await refreshTrip()
+                syncNotice = .rejected(message)
+            }
+            persist()
+        } catch APIError.notFound {
+            pending = PendingEdits()
+        } catch {
+            Self.log.info("edits stay queued: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func refreshTrip() async {
+        guard let id = trip?.id, let fresh = try? await api.trip(id: id) else { return }
+        adopt(fresh)
     }
 
     /// Builds the route (≈ a minute for a week). Anonymous trips keep their claim token in the Keychain.
@@ -103,7 +247,7 @@ public final class AppModel {
             await sessions.rememberTripToken(token, for: generated.id)
         }
         defaults.set(generated.id, forKey: Self.lastTripKey)
-        trip = generated
+        adopt(generated)
         if generated.saved { analytics.track(.routeSaved(method: "signed_in")) }
         analytics.track(.routeShown(days: generated.daysCount, topRoute: generated.isTopRoute,
                                     unplaced: generated.unplaced.count))
@@ -130,10 +274,10 @@ public final class AppModel {
         guard let current = trip, !current.saved else { return }
         guard let token = await sessions.tripToken(for: current.id) else {
             // Generated while signed in: already ours.
-            trip = try await api.trip(id: current.id)
+            adopt(try await api.trip(id: current.id))
             return
         }
-        trip = try await api.claimTrip(id: current.id, token: token)
+        adopt(try await api.claimTrip(id: current.id, token: token))
         await sessions.forgetTripToken(for: current.id)
         analytics.track(.routeSaved(method: method))
     }
@@ -149,11 +293,36 @@ public final class AppModel {
         await sessions.wipe()
         defaults.removeObject(forKey: Self.lastTripKey)
         account = nil
-        trip = nil
+        forgetCachedTrip()
     }
 
     public func discardTrip() {
-        trip = nil
+        forgetCachedTrip()
         defaults.removeObject(forKey: Self.lastTripKey)
     }
+
+    private func forgetCachedTrip() {
+        if let id = trip?.id {
+            cache.remove(key: Self.tripKey(id))
+            cache.remove(key: Self.pendingKey(id))
+        }
+        pending = PendingEdits()
+        trip = nil
+    }
+}
+
+/// Why an edit did not go through; the screen shows a message for each.
+public enum EditFailure: Error, Equatable {
+    /// Needs the server (routing, re-planning) and there is no connection.
+    case offline
+    /// The plan was changed elsewhere; it has been reloaded, try again.
+    case conflict
+    /// Not allowed or does not fit; the text is in the trip language.
+    case rejected(String)
+}
+
+/// What happened to edits that were waiting for the network.
+public enum SyncNotice: Equatable, Sendable {
+    case conflict
+    case rejected(String)
 }

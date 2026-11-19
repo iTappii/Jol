@@ -103,13 +103,17 @@ class Travel:
             return round(c.car_per_km_kzt * km, -1)
         return 0  # transfer: priced per excursion day, see planner
 
-    def leg(self, a: Point, b: Point, *, excursion_day: bool = False) -> Leg:
-        """One leg. On an excursion day a long leg is a tour/transfer (own car: a drive)."""
+    def leg(
+        self, a: Point, b: Point, *, excursion_day: bool = False, mode: Mode | None = None
+    ) -> Leg:
+        """One leg. On an excursion day a long leg is a tour/transfer (own car: a drive).
+        `mode` is the tourist's own choice for this leg and beats the default rules."""
         km = self.metrics.road_km(a, b)
-        if excursion_day and km > self.cfg.travel.transfer_min_km:
-            mode = Mode.car if self.transport == "own_car" else Mode.transfer
-        else:
-            mode = self.default_mode(km)
+        if mode is None:
+            if excursion_day and km > self.cfg.travel.transfer_min_km:
+                mode = Mode.car if self.transport == "own_car" else Mode.transfer
+            else:
+                mode = self.default_mode(km)
         return Leg(
             mode=mode,
             minutes=self.minutes(mode, a, b),
@@ -117,6 +121,8 @@ class Travel:
             cost_kzt=self.cost(mode, km),
         )
 
-    def minutes_between(self, a: Point, b: Point, *, excursion_day: bool = False) -> int:
+    def minutes_between(
+        self, a: Point, b: Point, *, excursion_day: bool = False, mode: Mode | None = None
+    ) -> int:
         """Travel time used by the day solver (same mode rule as the final legs)."""
-        return self.leg(a, b, excursion_day=excursion_day).minutes
+        return self.leg(a, b, excursion_day=excursion_day, mode=mode).minutes

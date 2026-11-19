@@ -17,8 +17,11 @@ log = logging.getLogger("jol.osrm")
 
 class OsrmMetrics:
     def __init__(self, base_url: str, detour_factor: float, timeout_s: float = 5.0,
-                 client: httpx.Client | None = None) -> None:
+                 client: httpx.Client | None = None, foot_url: str | None = None) -> None:
         self.base = base_url.rstrip("/")
+        # osrm-routed serves one profile per instance, so walking needs its own address; without
+        # one, walking times are estimated rather than taken from car data
+        self.foot_base = foot_url.rstrip("/") if foot_url else None
         self.client = client or httpx.Client(timeout=timeout_s)
         self.fallback = StraightLine(detour_factor)
         self._car: dict[tuple[Point, Point], tuple[float, float]] = {}  # (km, minutes)
@@ -29,20 +32,23 @@ class OsrmMetrics:
         unique = list(dict.fromkeys(points))
         if len(unique) < 2 or self._failed:
             return
-        for profile, cache in (("car", self._car), ("foot", self._foot)):
+        targets = [("car", self.base, self._car)]
+        if self.foot_base:
+            targets.append(("foot", self.foot_base, self._foot))
+        for profile, base, cache in targets:
             if all((a, b) in cache for a in unique for b in unique if a != b):
                 continue
             try:
-                self._table(profile, unique, cache)
+                self._table(base, profile, unique, cache)
             except (httpx.HTTPError, ValueError, KeyError) as exc:
                 log.warning("OSRM unavailable, using straight-line estimates: %s", exc)
                 self._failed = True
                 return
 
-    def _table(self, profile: str, points: list[Point], cache: dict) -> None:
+    def _table(self, base: str, profile: str, points: list[Point], cache: dict) -> None:
         coords = ";".join(f"{p.lon:.6f},{p.lat:.6f}" for p in points)
         resp = self.client.get(
-            f"{self.base}/table/v1/{profile}/{coords}",
+            f"{base}/table/v1/{profile}/{coords}",
             params={"annotations": "duration,distance"},
         )
         resp.raise_for_status()

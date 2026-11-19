@@ -293,6 +293,9 @@
             "title": "Date",
             "type": "string"
           },
+          "day_mode": {
+            "$ref": "#/components/schemas/TravelMode"
+          },
           "depart_leg": {
             "$ref": "#/components/schemas/LegOut"
           },
@@ -391,6 +394,92 @@
         "title": "DayPlanOut",
         "type": "object"
       },
+      "DayVersion": {
+        "properties": {
+          "day_id": {
+            "title": "Day Id",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day_id",
+          "version"
+        ],
+        "title": "DayVersion",
+        "type": "object"
+      },
+      "DirectionsOut": {
+        "properties": {
+          "advice": {
+            "description": "no_transit: too far for city transport, `mode` is the alternative",
+            "title": "Advice",
+            "type": "string"
+          },
+          "cost_kzt": {
+            "title": "Cost Kzt",
+            "type": "integer"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "estimated": {
+            "description": "True: the time is approximate (no road or timetable data)",
+            "title": "Estimated",
+            "type": "boolean"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TravelMode"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/PointOut"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "source": {
+            "description": "osrm | valhalla | estimate",
+            "title": "Source",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "minutes",
+          "distance_m",
+          "cost_kzt",
+          "estimated",
+          "source",
+          "steps",
+          "path",
+          "options"
+        ],
+        "title": "DirectionsOut",
+        "type": "object"
+      },
       "DishDetail": {
         "properties": {
           "description": {
@@ -475,6 +564,113 @@
           "name"
         ],
         "title": "DishSummary",
+        "type": "object"
+      },
+      "EditBatch": {
+        "description": "Edits are applied in order, all or nothing. `client_id` makes a retry harmless: a batch\nthat was already applied is answered with the current plan and changes nothing.",
+        "properties": {
+          "base_versions": {
+            "description": "The version of every day the plan-changing edits touch, as the app last saw it. Marks (visited / skipped) need none.",
+            "items": {
+              "$ref": "#/components/schemas/DayVersion"
+            },
+            "title": "Base Versions",
+            "type": "array"
+          },
+          "client_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/components/schemas/EditOpIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_id",
+          "ops"
+        ],
+        "title": "EditBatch",
+        "type": "object"
+      },
+      "EditOpIn": {
+        "properties": {
+          "day_id": {
+            "title": "Day Id",
+            "type": "integer"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TravelMode"
+          },
+          "op": {
+            "$ref": "#/components/schemas/EditOpKind"
+          },
+          "place_id": {
+            "title": "Place Id",
+            "type": "integer"
+          },
+          "segment": {
+            "$ref": "#/components/schemas/BudgetSegment"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ItemStatus"
+          },
+          "to_day_id": {
+            "title": "To Day Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op",
+          "day_id"
+        ],
+        "title": "EditOpIn",
+        "type": "object"
+      },
+      "EditOpKind": {
+        "enum": [
+          "remove",
+          "add",
+          "replace",
+          "move",
+          "set_status",
+          "set_leg_mode",
+          "set_day_mode",
+          "set_segment",
+          "rebuild"
+        ],
+        "title": "EditOpKind",
+        "type": "string"
+      },
+      "EditProblem": {
+        "properties": {
+          "code": {
+            "description": "does_not_fit | duplicate | version_conflict | ...",
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "description": "Explanation in the trip language",
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "detail"
+        ],
+        "title": "EditProblem",
         "type": "object"
       },
       "EmailStart": {
@@ -707,6 +903,30 @@
           "max_zoom"
         ],
         "title": "OfflineRegion",
+        "type": "object"
+      },
+      "OptionOut": {
+        "properties": {
+          "cost_kzt": {
+            "title": "Cost Kzt",
+            "type": "integer"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "mode": {
+            "description": "transfer | taxi | car",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "minutes",
+          "cost_kzt"
+        ],
+        "title": "OptionOut",
         "type": "object"
       },
       "Pace": {
@@ -1062,6 +1282,24 @@
         "title": "PlanItemOut",
         "type": "object"
       },
+      "PointOut": {
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "PointOut",
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "detail": {
@@ -1112,6 +1350,56 @@
           "refresh_token"
         ],
         "title": "RefreshRequest",
+        "type": "object"
+      },
+      "ReplacementList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReplacementOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ReplacementList",
+        "type": "object"
+      },
+      "ReplacementOut": {
+        "properties": {
+          "cost_delta_kzt": {
+            "description": "Against the place it would replace",
+            "title": "Cost Delta Kzt",
+            "type": "integer"
+          },
+          "cost_kzt": {
+            "title": "Cost Kzt",
+            "type": "integer"
+          },
+          "distance_m": {
+            "description": "From the place it would replace",
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceSummary"
+          },
+          "same_category": {
+            "title": "Same Category",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "place",
+          "cost_kzt",
+          "cost_delta_kzt",
+          "distance_m",
+          "same_category"
+        ],
+        "title": "ReplacementOut",
         "type": "object"
       },
       "StayInput": {
@@ -1213,6 +1501,51 @@
         ],
         "title": "StaySource",
         "type": "string"
+      },
+      "StepOut": {
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "from_stop": {
+            "title": "From Stop",
+            "type": "string"
+          },
+          "headsign": {
+            "title": "Headsign",
+            "type": "string"
+          },
+          "kind": {
+            "description": "walk | ride | drive",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "description": "Route number, only when the router knows it",
+            "title": "Line",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "stops": {
+            "title": "Stops",
+            "type": "integer"
+          },
+          "to_stop": {
+            "title": "To Stop",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "minutes",
+          "distance_m"
+        ],
+        "title": "StepOut",
+        "type": "object"
       },
       "Style": {
         "description": "Onboarding step 6 chips (SSOT §3).",
@@ -2162,6 +2495,117 @@
         ]
       }
     },
+    "/v1/directions": {
+      "get": {
+        "description": "Route from a point to a place. Public transport gives route numbers and stops only when a\ntransit router with timetable data is configured; otherwise it is an estimate (`estimated`).\nFar places (day trips, or too far for a city bus) come with tour / transfer / taxi options.",
+        "operationId": "getDirections",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from_lat",
+            "required": true,
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "title": "From Lat",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_lon",
+            "required": true,
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "title": "From Lon",
+              "type": "number"
+            }
+          },
+          {
+            "description": "A published place",
+            "in": "query",
+            "name": "to_place_id",
+            "required": true,
+            "schema": {
+              "description": "A published place",
+              "title": "To Place Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "transit",
+              "pattern": "^(walk|transit|taxi|car)$",
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Prices of tours and transfers follow the budget segment",
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "default": "mid",
+              "description": "Prices of tours and transfers follow the budget segment",
+              "pattern": "^(economy|mid|premium)$",
+              "title": "Segment",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Getdirections",
+        "tags": [
+          "directions"
+        ]
+      }
+    },
     "/v1/dishes": {
       "get": {
         "operationId": "listDishes",
@@ -2929,6 +3373,151 @@
           }
         ],
         "summary": "Claimtrip",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/v1/trips/{trip_id}/edits": {
+      "post": {
+        "description": "Edits to the plan: replace, remove, add, move between days, change the day's budget\nsegment or the way of getting between points, rebuild a day, mark points visited / skipped.\n\nThe answer is the whole trip. 409 `version_conflict`: a day was changed after the version the\napp edited. 422: the change is not allowed or does not fit (`code` says why). Sending the same\n`client_id` again is safe.",
+        "operationId": "editPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditProblem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditProblem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Editplan",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/v1/trips/{trip_id}/items/{item_id}/replacements": {
+      "get": {
+        "description": "Up to three places that could take this stop's slot: the same kind, close by, open, and\nthe day still works with them.",
+        "operationId": "getReplacements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplacementList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditProblem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Getreplacements",
         "tags": [
           "trips"
         ]
