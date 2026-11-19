@@ -3,7 +3,7 @@ import JoLUI
 import Sentry
 import SwiftUI
 import UIKit
-import UserNotifications
+@preconcurrency import UserNotifications
 
 @main
 struct JoLApp: App {

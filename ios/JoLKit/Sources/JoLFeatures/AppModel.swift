@@ -7,7 +7,7 @@ import Network
 import Observation
 import OSLog
 import UIKit
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// Composition root shared by all screens through the SwiftUI environment.
 @MainActor
