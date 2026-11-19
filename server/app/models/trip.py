@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
+    func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -183,7 +184,13 @@ class DayPlan(TimestampMixin, Base):
     depart_distance_m: Mapped[int | None] = mapped_column(Integer)
     depart_cost_kzt: Mapped[int | None] = mapped_column(Integer)
 
-    version: Mapped[int] = mapped_column(Integer, default=1)  # +1 on every edit (phase 3)
+    # +1 on every edit that changes the plan (not on visited / skipped marks): an offline edit is
+    # accepted only against the version it was made on.
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    # The tourist's own transport choices: one mode for the whole day, and single legs keyed
+    # "base>12" / "12>15" / "15>base" (place ids) so they survive re-ordering. NULL / {} = default.
+    day_mode: Mapped[TravelMode | None] = mapped_column(str_enum(TravelMode))
+    leg_modes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
 
     trip: Mapped[Trip] = relationship(back_populates="day_plans")
     items: Mapped[list["PlanItem"]] = relationship(
@@ -193,7 +200,13 @@ class DayPlan(TimestampMixin, Base):
 
 class PlanItem(Base):
     __tablename__ = "plan_items"
-    __table_args__ = (UniqueConstraint("day_plan_id", "position", name="uq_plan_items_position"),)
+    # Deferred: an edit renumbers a day's items inside one transaction.
+    __table_args__ = (
+        UniqueConstraint(
+            "day_plan_id", "position", name="uq_plan_items_position",
+            deferrable=True, initially="DEFERRED",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     day_plan_id: Mapped[int] = mapped_column(
@@ -211,6 +224,7 @@ class PlanItem(Base):
     is_mandatory: Mapped[bool] = mapped_column(Boolean, default=False)
     cost_kzt: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[ItemStatus] = mapped_column(str_enum(ItemStatus), default=ItemStatus.planned)
+    visited_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
     reason_code: Mapped[str] = mapped_column(String(24), default="popular")
     reason_params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
@@ -225,3 +239,20 @@ class PlanItem(Base):
 
     day: Mapped[DayPlan] = relationship(back_populates="items")
     place: Mapped[Place] = relationship()
+
+
+class PlanEdit(Base):
+    """An edit batch that was applied. The app sends the same batch again when an answer got lost
+    (bad network); the second one finds its `client_id` here and changes nothing."""
+
+    __tablename__ = "plan_edits"
+    __table_args__ = (UniqueConstraint("trip_id", "client_id", name="uq_plan_edits_client"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    trip_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("trips.id", ondelete="CASCADE"), index=True
+    )
+    client_id: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

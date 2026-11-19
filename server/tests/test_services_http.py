@@ -105,13 +105,26 @@ def test_osrm_prefetch_uses_one_table_per_profile():
         calls.append(request.url.path)
         return osrm_handler(request)
 
-    m = OsrmMetrics("http://osrm", 1.3, client=client(handler))
+    m = OsrmMetrics("http://osrm", 1.3, client=client(handler), foot_url="http://osrm-foot")
     m.prefetch([A, B, C])
     m.prefetch([A, B, C])  # cached: no new calls
     assert len(calls) == 2
     assert any("/car/" in c for c in calls) and any("/foot/" in c for c in calls)
     assert m.road_km(A, C) == 2.0
     assert m.drive_min(A, C) == 2.0 and m.walk_min(A, C) == 24.0
+
+
+def test_osrm_without_a_foot_instance_never_asks_car_data_for_walking():
+    calls = []
+
+    def handler(request):
+        calls.append(str(request.url))
+        return osrm_handler(request)
+
+    m = OsrmMetrics("http://osrm", 1.3, client=client(handler))
+    m.prefetch([A, B, C])
+    assert len(calls) == 1 and "/car/" in calls[0]
+    assert m.drive_min(A, C) == 2.0 and m.walk_min(A, C) is None
 
 
 def test_osrm_falls_back_to_straight_line_when_unreachable():

@@ -112,7 +112,7 @@ public struct TripDraft: Sendable, Equatable {
 
 // MARK: - Planned trip
 
-public struct TripLeg: Sendable, Hashable {
+public struct TripLeg: Codable, Sendable, Hashable {
     public let mode: TravelMode
     public let minutes: Int
     public let distanceMeters: Int
@@ -126,7 +126,7 @@ public struct TripLeg: Sendable, Hashable {
     }
 }
 
-public struct TripAlternative: Sendable, Hashable, Identifiable {
+public struct TripAlternative: Codable, Sendable, Hashable, Identifiable {
     public var id: Int { placeID }
     public let placeID: Int
     public let name: String
@@ -141,7 +141,7 @@ public struct TripAlternative: Sendable, Hashable, Identifiable {
     }
 }
 
-public struct TripItem: Sendable, Hashable, Identifiable {
+public struct TripItem: Codable, Sendable, Hashable, Identifiable {
     public let id: Int
     public let position: Int
     public let kind: TripItemKind
@@ -151,10 +151,10 @@ public struct TripItem: Sendable, Hashable, Identifiable {
     public let durationMinutes: Int
     public let isMandatory: Bool
     public let costKZT: Int
-    public let status: TripItemStatus
+    public var status: TripItemStatus
     /// "Why this place today" (server template, in the trip language).
     public let reason: String
-    public let legToNext: TripLeg?
+    public var legToNext: TripLeg?
     public let alternatives: [TripAlternative]
 
     public init(id: Int, position: Int, kind: TripItemKind, place: PlaceSummary, startMinute: Int,
@@ -177,7 +177,7 @@ public struct TripItem: Sendable, Hashable, Identifiable {
     public var endMinute: Int { startMinute + durationMinutes }
 }
 
-public struct TripWeather: Sendable, Hashable {
+public struct TripWeather: Codable, Sendable, Hashable {
     /// "forecast" or "climate" (seasonal norm when the date is beyond the forecast).
     public let source: String
     public let condition: String
@@ -194,7 +194,7 @@ public struct TripWeather: Sendable, Hashable {
     public var isForecast: Bool { source == "forecast" }
 }
 
-public struct TripDay: Sendable, Hashable, Identifiable {
+public struct TripDay: Codable, Sendable, Hashable, Identifiable {
     public let id: Int
     /// 0-based.
     public let index: Int
@@ -207,10 +207,15 @@ public struct TripDay: Sendable, Hashable, Identifiable {
     public let spendKZT: Int
     public let lodgingKZT: Int
     public let totalKZT: Int
-    public let items: [TripItem]
+    public var items: [TripItem]
+    /// Bumped by the server on every plan-changing edit; edits name the version they were made on.
+    public let version: Int
+    /// The tourist's own choice of transport for the whole day (nil = as planned).
+    public let dayMode: TravelMode?
 
     public init(id: Int, index: Int, date: String?, themeLabel: String, isExcursion: Bool, overnight: Bool,
-                weather: TripWeather, spendKZT: Int, lodgingKZT: Int, totalKZT: Int, items: [TripItem]) {
+                weather: TripWeather, spendKZT: Int, lodgingKZT: Int, totalKZT: Int, items: [TripItem],
+                version: Int = 1, dayMode: TravelMode? = nil) {
         self.id = id
         self.index = index
         self.date = date
@@ -222,6 +227,8 @@ public struct TripDay: Sendable, Hashable, Identifiable {
         self.lodgingKZT = lodgingKZT
         self.totalKZT = totalKZT
         self.items = items
+        self.version = version
+        self.dayMode = dayMode
     }
 
     public var sights: [TripItem] { items.filter { $0.kind == .sight } }
@@ -230,7 +237,7 @@ public struct TripDay: Sendable, Hashable, Identifiable {
 }
 
 /// A place or dish the tourist asked for; `unplaced` ones go to the "didn't fit" list.
-public struct TripWish: Sendable, Hashable, Identifiable {
+public struct TripWish: Codable, Sendable, Hashable, Identifiable {
     public let id: Int
     public let kind: WishKind
     public let title: String
@@ -246,7 +253,7 @@ public struct TripWish: Sendable, Hashable, Identifiable {
     }
 }
 
-public struct TripBudget: Sendable, Hashable {
+public struct TripBudget: Codable, Sendable, Hashable {
     public let segment: BudgetSegment
     public let currency: Currency
     public let budgetTotalKZT: Int?
@@ -269,7 +276,7 @@ public struct TripBudget: Sendable, Hashable {
     }
 }
 
-public struct TripWarning: Sendable, Hashable, Identifiable {
+public struct TripWarning: Codable, Sendable, Hashable, Identifiable {
     public var id: String { "\(code)#\(day.map(String.init) ?? "-")" }
     public let code: String
     public let message: String
@@ -282,7 +289,7 @@ public struct TripWarning: Sendable, Hashable, Identifiable {
     }
 }
 
-public struct Trip: Sendable, Hashable, Identifiable {
+public struct Trip: Codable, Sendable, Hashable, Identifiable {
     public let id: String
     public let createdAt: Date
     /// False until the trip belongs to an account.
@@ -292,7 +299,7 @@ public struct Trip: Sendable, Hashable, Identifiable {
     public let startDate: String?
     public let daysCount: Int
     public let isTopRoute: Bool
-    public let days: [TripDay]
+    public var days: [TripDay]
     public let wishes: [TripWish]
     public let budget: TripBudget
     public let warnings: [TripWarning]

@@ -107,7 +107,7 @@ def _day(d: DayPlan, places: dict[int, Place], dishes: dict[int, Dish], lang: La
         theme_label=theme_label(d.theme, lang.value), is_excursion=d.is_excursion,
         overnight=d.overnight, weather=WeatherOut(**d.weather) if d.weather else WeatherOut(
             source="climate", condition="clear"),
-        base_lat=d.base_lat, base_lon=d.base_lon, stay_id=d.stay_id,
+        base_lat=d.base_lat, base_lon=d.base_lon, stay_id=d.stay_id, day_mode=d.day_mode,
         entry_kzt=d.entry_kzt, food_kzt=d.food_kzt, transport_kzt=d.transport_kzt,
         lodging_kzt=d.lodging_kzt, spend_kzt=spend, total_kzt=spend + d.lodging_kzt,
         depart_leg=_leg(d.depart_mode, d.depart_minutes, d.depart_distance_m, d.depart_cost_kzt),

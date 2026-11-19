@@ -2,6 +2,7 @@
 from midnight, Asia/Almaty, so the Swift side needs no date-format handling."""
 
 from datetime import datetime
+from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
@@ -122,6 +123,8 @@ class DayPlanOut(BaseModel):
     base_lat: float
     base_lon: float
     stay_id: int | None = None
+    day_mode: TravelMode | None = Field(
+        None, description="The tourist's own mode for every leg of the day; omitted = by segment")
     entry_kzt: int
     food_kzt: int
     transport_kzt: int
@@ -207,3 +210,102 @@ class TripListItem(BaseModel):
 
 class TripList(BaseModel):
     items: list[TripListItem]
+
+
+# --- phase 3: editing the plan -------------------------------------------------------------------
+
+
+class EditOpKind(StrEnum):
+    remove = "remove"  # item_id
+    add = "add"  # place_id: any published place, appended to the day and planned in
+    replace = "replace"  # item_id, place_id
+    move = "move"  # item_id, to_day_id
+    set_status = "set_status"  # item_id, status (visited / skipped / planned)
+    set_leg_mode = "set_leg_mode"  # item_id = where the leg starts (omit: from the stay), mode
+    set_day_mode = "set_day_mode"  # mode (omit to go back to the default)
+    set_segment = "set_segment"  # segment
+    rebuild = "rebuild"
+
+
+class EditOpIn(BaseModel):
+    op: EditOpKind
+    day_id: int
+    item_id: int | None = None
+    place_id: int | None = None
+    to_day_id: int | None = None
+    mode: TravelMode | None = Field(None, description="walk | transit | taxi | car; omit to clear")
+    segment: BudgetSegment | None = None
+    status: ItemStatus | None = None
+
+
+class DayVersion(BaseModel):
+    day_id: int
+    version: int
+
+
+class EditBatch(BaseModel):
+    """Edits are applied in order, all or nothing. `client_id` makes a retry harmless: a batch
+    that was already applied is answered with the current plan and changes nothing."""
+
+    client_id: str = Field(min_length=8, max_length=64)
+    base_versions: list[DayVersion] = Field(
+        default_factory=list,
+        description="The version of every day the plan-changing edits touch, as the app last saw "
+        "it. Marks (visited / skipped) need none.")
+    ops: list[EditOpIn] = Field(min_length=1, max_length=50)
+
+
+class EditProblem(BaseModel):
+    code: str = Field(description="does_not_fit | duplicate | version_conflict | ...")
+    detail: str = Field(description="Explanation in the trip language")
+
+
+class ReplacementOut(BaseModel):
+    place: PlaceSummary
+    cost_kzt: int
+    cost_delta_kzt: int = Field(description="Against the place it would replace")
+    distance_m: int = Field(description="From the place it would replace")
+    same_category: bool
+
+
+class ReplacementList(BaseModel):
+    items: list[ReplacementOut]
+
+
+# --- phase 3: how to get there -------------------------------------------------------------------
+
+
+class PointOut(BaseModel):
+    lat: float
+    lon: float
+
+
+class StepOut(BaseModel):
+    kind: str = Field(description="walk | ride | drive")
+    minutes: int
+    distance_m: int
+    line: str | None = Field(None, description="Route number, only when the router knows it")
+    from_stop: str | None = None
+    to_stop: str | None = None
+    stops: int | None = None
+    headsign: str | None = None
+
+
+class OptionOut(BaseModel):
+    mode: str = Field(description="transfer | taxi | car")
+    minutes: int
+    cost_kzt: int
+
+
+class DirectionsOut(BaseModel):
+    mode: TravelMode
+    minutes: int
+    distance_m: int
+    cost_kzt: int
+    estimated: bool = Field(description="True: the time is approximate (no road or timetable data)")
+    source: str = Field(description="osrm | valhalla | estimate")
+    steps: list[StepOut]
+    path: list[PointOut]
+    options: list[OptionOut]
+    advice: str | None = Field(
+        None, description="no_transit: too far for city transport, `mode` is the alternative")
